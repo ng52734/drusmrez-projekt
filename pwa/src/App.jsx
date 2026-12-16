@@ -16,7 +16,20 @@ import './styles/focus-club.css';
 export default function App() {
   const { user, loading, signInWithGoogle, signOut } = useAuth();
 
-  const [activePage, setActivePage] = useState('home');
+    const [activePage, setActivePage] = useState(() => {
+        const page = window.location.hash.replace('#', '');
+        const validPages = [
+            'home',
+            'groups',
+            'video',
+            'tasks',
+            'leaderboard',
+            'rewards',
+            'profile'
+        ];
+
+        return validPages.includes(page) ? page : 'home';
+    });
   const [tasks, setTasks] = useState(initialTasks);
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [showVideo, setShowVideo] = useState(false);
@@ -114,7 +127,20 @@ export default function App() {
 
   return (
     <div className="fc-app">
-      <Sidebar activePage={activePage} onNavigate={goTo} />
+        <Sidebar
+            activePage={activePage}
+            onNavigate={(page) => {
+                setActivePage(page);
+                window.location.hash = page;
+            }}
+            displayName={
+                user.user_metadata?.full_name ||
+                user.user_metadata?.name ||
+                user.email?.split('@')[0] ||
+                'User'
+            }
+            avatarUrl={user.user_metadata?.avatar_url}
+        />
 
       <main className="fc-main">
         <header className="fc-topbar">
@@ -137,24 +163,41 @@ export default function App() {
             </h1>
           </div>
 
-          <div className="fc-top-user">
+            <div className="fc-top-user">
             <span className="fc-avatar avatar-lilac">
-              {(user.email || 'U').charAt(0).toUpperCase()}
+                {user.user_metadata?.avatar_url ? (
+                <img
+                    src={user.user_metadata.avatar_url}
+                    alt="Profile"
+                />
+                ) : (
+                (
+                    user.user_metadata?.full_name ||
+                    user.user_metadata?.name ||
+                    user.email ||
+                    'U'
+                ).charAt(0).toUpperCase()
+                )}
             </span>
 
             <span>
-              <b>{user.email}</b>
-              <small>Member</small>
+                <b>
+                {user.user_metadata?.full_name ||
+                    user.user_metadata?.name ||
+                    user.email?.split('@')[0] ||
+                    'User'}
+                </b>
+                <small>Member</small>
             </span>
 
             <button
-              onClick={handleSignOut}
-              className="fc-button"
-              style={{ marginLeft: 12 }}
+                onClick={handleSignOut}
+                className="fc-button"
+                style={{ marginLeft: 12 }}
             >
-              Log out
+                Log out
             </button>
-          </div>
+            </div>
         </header>
 
         <div className="fc-page">

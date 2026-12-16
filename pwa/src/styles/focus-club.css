@@ -988,3 +988,81 @@ button {
     color: #c0392b;
     font-size: 14px;
     }
+
+    .fc-sidebar-profile .fc-avatar {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    }
+
+    .fc-sidebar-profile .fc-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    }
+
+    .fc-profile-avatar img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    }
+
+    .fc-profile-card h2 {
+    color: #302b3d;
+    font-weight: 700;
+    }
+
+    .fc-profile-settings {
+        margin-top: 28px;
+        padding-top: 22px;
+        border-top: 1px solid #eeeaf4;
+        text-align: left;
+    }
+
+    .fc-profile-settings h3 {
+        margin-bottom: 16px;
+        color: #302b3d;
+        font-size: 16px;
+    }
+
+    .fc-profile-setting {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 12px 0;
+        border-bottom: 1px solid #f1eef5;
+        color: #777;
+        font-size: 14px;
+    }
+
+    .fc-profile-setting b {
+        color: #302b3d;
+    }
+
+    .fc-top-user .fc-avatar {
+        width: 38px;
+        height: 38px;
+        min-width: 38px;
+        min-height: 38px;
+        border-radius: 50%;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .fc-top-user .fc-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+    }

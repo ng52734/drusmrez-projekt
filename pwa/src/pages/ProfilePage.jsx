@@ -1,6 +1,25 @@
+
 import SectionHeading from '../components/SectionHeading.jsx';
+import { useAuth } from '../auth/AuthProvider.jsx';
 
 export default function ProfilePage() {
+    const { user, profile } = useAuth();
+
+    const displayName =
+        user?.user_metadata?.full_name ||
+        user?.user_metadata?.name ||
+        user?.email?.split('@')[0] ||
+        'User';
+
+    const avatarUrl = user?.user_metadata?.avatar_url;
+
+    const memberSince = user?.created_at
+        ? new Date(user.created_at).toLocaleDateString(undefined, {
+            month: 'long',
+            year: 'numeric'
+        })
+        : 'Recently';
+
     return (
         <div className="fc-narrow">
             <SectionHeading
@@ -10,16 +29,18 @@ export default function ProfilePage() {
 
             <section className="fc-panel fc-profile-card">
                 <span className="fc-profile-avatar">
-                    A
+                    {avatarUrl ? (
+                        <img src={avatarUrl} alt="Profile" />
+                    ) : (
+                        displayName.charAt(0).toUpperCase()
+                    )}
                 </span>
 
-                <h2>
-                    Alex Morgan
-                </h2>
+                <h2>{displayName}</h2>
 
-                <p>
-                    Member since recently
-                </p>
+                <p>{user?.email}</p>
+
+                <p>Member since {memberSince}</p>
 
                 <div className="fc-profile-stats">
                     <span>
@@ -38,8 +59,36 @@ export default function ProfilePage() {
                     </span>
                 </div>
 
+                <div className="fc-profile-settings">
+                    <h3>Account settings</h3>
+
+                    <div className="fc-profile-setting">
+                        <span>Daily video limit</span>
+                        <b>
+                            {profile?.daily_video_limit ?? 'Not set'}
+                        </b>
+                    </div>
+
+                    <div className="fc-profile-setting">
+                        <span>Daily time limit</span>
+                        <b>
+                            {profile?.daily_time_limit_sec != null
+                                ? `${Math.round(profile.daily_time_limit_sec / 60)} minutes`
+                                : 'Not set'}
+                        </b>
+                    </div>
+
+                    <div className="fc-profile-setting">
+                        <span>Consent</span>
+                        <b>
+                            {profile?.consent_given ? 'Given' : 'Not given'}
+                        </b>
+                    </div>
+                </div>
+
                 <p className="fc-footnote">
-                    Profile details are sample content until account data is connected.
+                    Your account settings are loaded from Supabase.
+                    Activity statistics are sample data for now.
                 </p>
             </section>
         </div>

@@ -1,13 +1,20 @@
-const items = [ 
-    ['home','Home','⌂'], 
-    ['groups','My Groups','♧'], 
-    ['video','Daily Video','▷'], 
-    ['tasks','Daily Tasks','✓'], 
-    ['leaderboard','Leaderboard','▥'], 
-    ['rewards','Rewards','✧'], 
-    ['profile','My Profile','○'] 
+
+const items = [
+    ['home', 'Home', '⌂'],
+    ['groups', 'My Groups', '♧'],
+    ['video', 'Daily Video', '▷'],
+    ['tasks', 'Daily Tasks', '✓'],
+    ['leaderboard', 'Leaderboard', '▥'],
+    ['rewards', 'Rewards', '✧'],
+    ['profile', 'My Profile', '○']
 ];
-export default function Sidebar({ activePage, onNavigate }) {
+
+export default function Sidebar({
+    activePage,
+    onNavigate,
+    displayName = 'User',
+    avatarUrl
+}) {
     return (
         <aside className="fc-sidebar">
             <div className="fc-brand">
@@ -53,11 +60,15 @@ export default function Sidebar({ activePage, onNavigate }) {
                 onClick={() => onNavigate('profile')}
             >
                 <span className="fc-avatar avatar-lilac">
-                    A
+                    {avatarUrl ? (
+                        <img src={avatarUrl} alt="Profile" />
+                    ) : (
+                        displayName.charAt(0).toUpperCase()
+                    )}
                 </span>
 
                 <span>
-                    <b>Alex Morgan</b>
+                    <b>{displayName}</b>
                     <small>Member</small>
                 </span>
             </button>
