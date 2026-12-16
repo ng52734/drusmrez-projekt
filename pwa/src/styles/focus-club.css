@@ -915,3 +915,76 @@ button {
         padding: 18px;
     }
 }
+   /* LOGIN PAGE */
+
+    .fc-login-screen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: #f8f7fb;
+    font-family: inherit;
+    }
+
+    .fc-login-card {
+    width: 100%;
+    max-width: 420px;
+    padding: 40px;
+    text-align: center;
+    background: #fff;
+    border-radius: 20px;
+    box-shadow: 0 8px 32px rgba(40, 30, 70, 0.08);
+    }
+
+    .fc-login-logo {
+    width: 54px;
+    height: 54px;
+    margin: 0 auto 20px;
+    border-radius: 16px;
+    background: #e9e3fa;
+    color: #7256ad;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 20px;
+    }
+
+    .fc-login-card h1 {
+    margin-bottom: 8px;
+    color: #302b3d;
+    }
+
+    .fc-login-card > p {
+    color: #777;
+    margin-bottom: 28px;
+    }
+
+    .fc-login-button {
+    width: 100%;
+    padding: 14px 20px;
+    border: none;
+    border-radius: 10px;
+    background: #7861b5;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+    }
+
+    .fc-login-button:hover {
+    background: #654c9f;
+    }
+
+    .fc-login-button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+    }
+
+    .fc-login-error {
+    margin-top: 16px;
+    color: #c0392b;
+    font-size: 14px;
+    }
