@@ -6,7 +6,7 @@ const supabase = createClient(
   import.meta.env.VITE_SUPABASE_ANON_KEY
 );
 
-export default function App() {
+export default function OriginalAuth() {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
 

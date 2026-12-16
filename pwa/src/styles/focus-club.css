@@ -342,12 +342,15 @@ button {
     background: var(--fc-purple-dark);
 }
 
+
 .fc-watch-button {
-    position: absolute;
-    left: 36px;
-    bottom: 26px;
-    z-index: 1;
+    position: static;
+    display: inline-block;
+    align-self: flex-start;
+    margin-top: 20px;
+    z-index: 2;
 }
+
 
 .fc-section {
     margin-top: 35px;
@@ -863,10 +866,24 @@ button {
         max-width: 270px;
     }
 
-    .fc-watch-button {
-        bottom: 18px;
-        left: 22px;
+
+    .fc-video-copy {
+        position: relative;
+        z-index: 2;
+        width: 100%;
+        max-width: none;
+        padding-bottom: 190px;
     }
+
+    .fc-video-art {
+        z-index: 1;
+    }
+
+    .fc-watch-button {
+        position: static;
+        margin-top: 18px;
+    }
+
 
     .fc-groups-grid,
     .fc-rewards-grid,
