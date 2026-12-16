@@ -1,3 +1,4 @@
+
 import SectionHeading from '../components/SectionHeading.jsx';
 import GroupCard from '../components/GroupCard.jsx';
 
@@ -23,9 +24,7 @@ export default function GroupsPage({
                     </span>
 
                     <div>
-                        <h2>
-                            {selectedGroup.name}
-                        </h2>
+                        <h2>{selectedGroup.name}</h2>
 
                         <p>
                             {selectedGroup.members} members · Today's curator: {selectedGroup.curator}
@@ -33,13 +32,32 @@ export default function GroupsPage({
                     </div>
                 </div>
 
-                <p>
-                    {selectedGroup.description}
-                </p>
+                <p>{selectedGroup.description}</p>
 
-                <h3>
-                    Curator rotation
-                </h3>
+                <div className="fc-group-members">
+                    <h3>Group members</h3>
+
+                    <div className="fc-member-list">
+                        {selectedGroup.memberList?.map(member => (
+                            <div
+                                className="fc-member-item"
+                                key={member.id}
+                            >
+                                <span className="fc-member-avatar">
+                                    {member.avatar}
+                                </span>
+
+                                <span>{member.name}</span>
+
+                                {member.name === selectedGroup.curator && (
+                                    <small>Curator</small>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                <h3>Curator rotation</h3>
 
                 <div className="fc-rotation">
                     <span>

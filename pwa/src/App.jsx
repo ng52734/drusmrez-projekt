@@ -9,9 +9,15 @@ import LeaderboardPage from './pages/LeaderboardPage.jsx';
 import RewardsPage from './pages/RewardsPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
-import { groups as initialGroups, tasks as initialTasks } from './data/sampleData.js';
+//import { groups as initialGroups, tasks as initialTasks } from './data/sampleData.js';
 import { useAuth } from './auth/AuthProvider.jsx';
 import './styles/focus-club.css';
+import {
+  profile as sampleProfile,
+  dailyVideo as sampleDailyVideo,
+  groups as initialGroups,
+  tasks as initialTasks
+} from './data/sampleData.js';
 
 export default function App() {
   const { user, loading, signInWithGoogle, signOut } = useAuth();
@@ -36,11 +42,13 @@ export default function App() {
   const [authError, setAuthError] = useState('');
   const [signingIn, setSigningIn] = useState(false);
 
-  const toggleTask = (id) =>
+const toggleTask = (id) =>
     setTasks(current =>
-      current.map(task =>
-        task.id === id ? { ...task, done: !task.done } : task
-      )
+        current.map(task =>
+            task.id === id
+                ? { ...task, completed: !task.completed }
+                : task
+        )
     );
 
   const openGroup = group => {
@@ -96,12 +104,20 @@ export default function App() {
   if (activePage === 'home') {
     page = (
       <HomePage
-        groups={initialGroups}
-        tasks={tasks}
-        onToggleTask={toggleTask}
-        onOpenGroup={openGroup}
-        onNavigate={goTo}
-        onWatch={() => setShowVideo(true)}
+          displayName={
+              user.user_metadata?.full_name ||
+              user.user_metadata?.name ||
+              user.email?.split('@')[0] ||
+              'there'
+          }
+          stats={sampleProfile}
+          video={sampleDailyVideo}
+          groups={initialGroups}
+          tasks={tasks}
+          onToggleTask={toggleTask}
+          onOpenGroup={openGroup}
+          onNavigate={goTo}
+          onWatch={() => setShowVideo(true)}
       />
     );
   } else if (activePage === 'groups') {
@@ -114,7 +130,10 @@ export default function App() {
       />
     );
   } else if (activePage === 'video') {
-    page = <DailyVideoPage onWatch={() => setShowVideo(true)} />;
+    page = <DailyVideoPage 
+              video={sampleDailyVideo}
+              onWatch={() => setShowVideo(true)} 
+            />;
   } else if (activePage === 'tasks') {
     page = <TasksPage tasks={tasks} onToggleTask={toggleTask} />;
   } else if (activePage === 'leaderboard') {
@@ -229,12 +248,15 @@ export default function App() {
             <span className="fc-overline">TODAY'S PICK</span>
 
             <h2 id="video-modal-title">
-              The art of doing one thing well
+                {sampleDailyVideo.title}
             </h2>
 
             <p>
-              Video playback will be connected when the video
-              content source is decided.
+                {sampleDailyVideo.description}
+            </p>
+
+            <p className="fc-footnote">
+                {sampleDailyVideo.creator} · {sampleDailyVideo.duration}
             </p>
 
             <button

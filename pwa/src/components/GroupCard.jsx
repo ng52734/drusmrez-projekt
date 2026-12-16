@@ -7,19 +7,29 @@ export default function GroupCard({ group, onOpen }) {
                 </span>
 
                 <div>
-                    <h3>
-                        {group.name}
-                    </h3>
-
-                    <p>
-                        {group.members} members
-                    </p>
+                    <h3>{group.name}</h3>
+                    <p>{group.members} members</p>
                 </div>
             </div>
 
             <p className="fc-curator">
                 Today's curator: <b>{group.curator}</b>
             </p>
+
+            <div className="fc-group-progress">
+                <div className="fc-group-progress-label">
+                    <span>Today's video progress</span>
+                    <b>{group.progress}%</b>
+                </div>
+
+                <div className="fc-progress">
+                    <span
+                        style={{
+                            width: `${group.progress}%`
+                        }}
+                    />
+                </div>
+            </div>
 
             <button
                 className="fc-text-button"

@@ -1,13 +1,36 @@
-import SectionHeading from '../components/SectionHeading.jsx';
 
-const people = [
-    ['Maya Chen', 420, 'M'],
-    ['Leo Martin', 385, 'L'],
-    ['Alex Morgan', 340, 'A'],
-    ['Sam Rivera', 310, 'S']
-];
+import SectionHeading from '../components/SectionHeading.jsx';
+import { leaderboard as initialLeaderboard } from '../data/sampleData.js';
+import { useAuth } from '../auth/AuthProvider.jsx';
 
 export default function LeaderboardPage() {
+    const { user } = useAuth();
+
+    const displayName =
+        user?.user_metadata?.full_name ||
+        user?.user_metadata?.name ||
+        user?.email?.split('@')[0] ||
+        'You';
+
+    const people = initialLeaderboard
+        .map(person => {
+            if (person.name === 'Alex') {
+                return {
+                    ...person,
+                    name: displayName,
+                    isYou: true
+                };
+            }
+
+            return {
+                ...person,
+                isYou: false
+            };
+        })
+        .sort((a, b) => b.points - a.points);
+
+    const yourPosition = people.findIndex(person => person.isYou) + 1;
+
     return (
         <div className="fc-narrow">
             <SectionHeading
@@ -16,33 +39,46 @@ export default function LeaderboardPage() {
             />
 
             <div className="fc-panel">
-                {people.map(([name, points, initial], i) => (
+                {people.map((person, i) => (
                     <div
-                        className={`fc-leader-row ${name === 'Alex Morgan' ? 'you' : ''}`}
-                        key={name}
+                        className={`fc-leader-row ${person.isYou ? 'you' : ''}`}
+                        key={person.id}
                     >
                         <span className="fc-rank">
                             {String(i + 1).padStart(2, '0')}
                         </span>
 
                         <span className="fc-avatar avatar-blue">
-                            {initial}
+                            {person.isYou
+                                ? displayName.charAt(0).toUpperCase()
+                                : person.avatar}
                         </span>
 
                         <b>
-                            {name}
-                            {name === 'Alex Morgan' ? ' · You' : ''}
+                            {person.name}
+                            {person.isYou ? ' · You' : ''}
                         </b>
 
                         <strong>
-                            {points} pts
+                            {person.points} pts
                         </strong>
                     </div>
                 ))}
             </div>
 
+            {yourPosition === 1 ? (
+                <p className="fc-footnote">
+                    You're currently at the top of the leaderboard. Great work!
+                </p>
+            ) : (
+                <p className="fc-footnote">
+                    You're currently in position {yourPosition} of {people.length}.
+                    Keep making progress!
+                </p>
+            )}
+
             <p className="fc-footnote">
-                Sample points for layout preview only.
+                Rankings currently use demonstration points.
             </p>
         </div>
     );

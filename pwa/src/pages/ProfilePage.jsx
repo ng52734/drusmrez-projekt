@@ -1,9 +1,12 @@
 
+import { useState } from 'react';
 import SectionHeading from '../components/SectionHeading.jsx';
 import { useAuth } from '../auth/AuthProvider.jsx';
+import { profile as sampleProfile, groups } from '../data/sampleData.js';
 
 export default function ProfilePage() {
-    const { user, profile } = useAuth();
+    const { user, profile, signOut } = useAuth();
+    const [signOutError, setSignOutError] = useState('');
 
     const displayName =
         user?.user_metadata?.full_name ||
@@ -19,6 +22,16 @@ export default function ProfilePage() {
             year: 'numeric'
         })
         : 'Recently';
+
+    async function handleSignOut() {
+        setSignOutError('');
+
+        const { error } = await signOut();
+
+        if (error) {
+            setSignOutError(error.message);
+        }
+    }
 
     return (
         <div className="fc-narrow">
@@ -37,24 +50,22 @@ export default function ProfilePage() {
                 </span>
 
                 <h2>{displayName}</h2>
-
                 <p>{user?.email}</p>
-
                 <p>Member since {memberSince}</p>
 
                 <div className="fc-profile-stats">
                     <span>
-                        <b>12</b>
+                        <b>{sampleProfile.videosWatched}</b>
                         Videos watched
                     </span>
 
                     <span>
-                        <b>4.5h</b>
+                        <b>{sampleProfile.focusedHours}h</b>
                         Focused time
                     </span>
 
                     <span>
-                        <b>3</b>
+                        <b>{groups.length}</b>
                         Groups
                     </span>
                 </div>
@@ -64,9 +75,7 @@ export default function ProfilePage() {
 
                     <div className="fc-profile-setting">
                         <span>Daily video limit</span>
-                        <b>
-                            {profile?.daily_video_limit ?? 'Not set'}
-                        </b>
+                        <b>{profile?.daily_video_limit ?? 'Not set'}</b>
                     </div>
 
                     <div className="fc-profile-setting">
@@ -87,9 +96,20 @@ export default function ProfilePage() {
                 </div>
 
                 <p className="fc-footnote">
-                    Your account settings are loaded from Supabase.
-                    Activity statistics are sample data for now.
+                    Account settings are loaded from Supabase.
+                    Activity statistics are demonstration data for now.
                 </p>
+
+                <button
+                    className="fc-button fc-logout-button"
+                    onClick={handleSignOut}
+                >
+                    Log out
+                </button>
+
+                {signOutError && (
+                    <p className="fc-login-error">{signOutError}</p>
+                )}
             </section>
         </div>
     );

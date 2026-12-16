@@ -1,3 +1,4 @@
+
 import SectionHeading from '../components/SectionHeading.jsx';
 import TaskList from '../components/TaskList.jsx';
 
@@ -5,7 +6,8 @@ export default function TasksPage({
     tasks,
     onToggleTask
 }) {
-    const done = tasks.filter(t => t.done).length;
+    const done = tasks.filter(task => task.completed).length;
+    const allDone = tasks.length > 0 && done === tasks.length;
 
     return (
         <div className="fc-narrow">
@@ -26,6 +28,12 @@ export default function TasksPage({
                         }}
                     />
                 </div>
+
+                {allDone && (
+                    <p className="fc-tasks-complete">
+                        Great work! You've completed all your daily tasks.
+                    </p>
+                )}
 
                 <TaskList
                     tasks={tasks}

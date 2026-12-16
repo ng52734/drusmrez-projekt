@@ -1,8 +1,13 @@
+
 import SectionHeading from '../components/SectionHeading.jsx';
 import GroupCard from '../components/GroupCard.jsx';
 import TaskList from '../components/TaskList.jsx';
 import DailyVideoCard from '../components/DailyVideoCard.jsx';
+
 export default function HomePage({
+    displayName = 'there',
+    stats,
+    video,
     groups,
     tasks,
     onToggleTask,
@@ -12,7 +17,12 @@ export default function HomePage({
 }) {
     return (
         <>
-            <DailyVideoCard onWatch={onWatch} />
+            <SectionHeading
+                title={`Welcome back, ${displayName}`}
+                subtitle="Here's what's happening in your Focus Club today."
+            />
+
+            <DailyVideoCard video={video} onWatch={onWatch} />
 
             <section className="fc-section">
                 <SectionHeading
@@ -56,17 +66,17 @@ export default function HomePage({
 
                     <div className="fc-stats-grid">
                         <div>
-                            <b>4.5h</b>
+                            <b>{stats.focusedHours}h</b>
                             <span>Focused time</span>
                         </div>
 
                         <div>
-                            <b>12</b>
+                            <b>{stats.videosWatched}</b>
                             <span>Videos watched</span>
                         </div>
 
                         <div>
-                            <b>7 days</b>
+                            <b>{stats.currentStreak} days</b>
                             <span>Current streak</span>
                         </div>
                     </div>

@@ -1,38 +1,32 @@
 
-export default function DailyVideoCard({ onWatch }) {
+export default function DailyVideoCard({ video, onWatch }) {
     return (
         <section className="fc-video-card">
             <div className="fc-video-copy">
-                <span className="fc-overline">
-                    TODAY'S PICK
-                </span>
+                <span className="fc-overline">TODAY'S PICK</span>
 
-                <h2>
-                    The art of doing
-                    <br />
-                    one thing well
-                </h2>
+                <h2>{video.title}</h2>
 
-                <p>
-                    A thoughtful 18-minute watch selected by your group curator.
-                </p>
+                <p>{video.description}</p>
 
                 <div className="fc-video-meta">
-                    <span>
-                        ◷ &nbsp;18 min
-                    </span>
+                    <span>◷ &nbsp;{video.duration}</span>
+                    <span>{video.category}</span>
+                <b>
+                    {video.watchedCount} of {video.totalMembers} members watched
+                </b>
 
-                    <span>
-                        Group progress
-                    </span>
-
-                    <b>
-                        6 of 8 members watched
-                    </b>
-
-                    <div className="fc-progress">
-                        <span style={{ width: '75%' }} />
-                    </div>
+                <div className="fc-progress">
+                    <span
+                        style={{
+                            width: `${
+                                video.totalMembers > 0
+                                    ? (video.watchedCount / video.totalMembers) * 100
+                                    : 0
+                            }%`
+                        }}
+                    />
+                </div>
                 </div>
 
                 <button

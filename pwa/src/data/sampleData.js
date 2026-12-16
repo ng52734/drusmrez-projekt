@@ -18,7 +18,10 @@ export const dailyVideo = {
     "A thoughtful video about slowing down, being more intentional, and making time for what matters.",
   thumbnail: "",
   url: "",
+  watchedCount: 6,
+  totalMembers: 8,
 };
+
 
 export const groups = [
   {
@@ -28,7 +31,19 @@ export const groups = [
     members: 8,
     curator: "Maya",
     color: "lavender",
+    tone: "lavender",
+    initial: "D",
     progress: 75,
+    memberList: [
+      { id: 1, name: "Maya", avatar: "M" },
+      { id: 2, name: "Leo", avatar: "L" },
+      { id: 3, name: "Sam", avatar: "S" },
+      { id: 4, name: "Alex Morgan", avatar: "A" },
+      { id: 5, name: "Emma", avatar: "E" },
+      { id: 6, name: "Noah", avatar: "N" },
+      { id: 7, name: "Sofia", avatar: "S" },
+      { id: 8, name: "Oliver", avatar: "O" },
+    ],
   },
   {
     id: 2,
@@ -37,7 +52,17 @@ export const groups = [
     members: 6,
     curator: "Leo",
     color: "blue",
+    tone: "blue",
+    initial: "S",
     progress: 60,
+    memberList: [
+      { id: 1, name: "Leo", avatar: "L" },
+      { id: 2, name: "Maya", avatar: "M" },
+      { id: 3, name: "Alex Morgan", avatar: "A" },
+      { id: 4, name: "Emma", avatar: "E" },
+      { id: 5, name: "Noah", avatar: "N" },
+      { id: 6, name: "Sofia", avatar: "S" },
+    ],
   },
   {
     id: 3,
@@ -46,9 +71,24 @@ export const groups = [
     members: 10,
     curator: "Sam",
     color: "green",
+    tone: "green",
+    initial: "C",
     progress: 90,
+    memberList: [
+      { id: 1, name: "Sam", avatar: "S" },
+      { id: 2, name: "Leo", avatar: "L" },
+      { id: 3, name: "Alex Morgan", avatar: "A" },
+      { id: 4, name: "Maya", avatar: "M" },
+      { id: 5, name: "Emma", avatar: "E" },
+      { id: 6, name: "Noah", avatar: "N" },
+      { id: 7, name: "Sofia", avatar: "S" },
+      { id: 8, name: "Oliver", avatar: "O" },
+      { id: 9, name: "Ella", avatar: "E" },
+      { id: 10, name: "James", avatar: "J" },
+    ],
   },
 ];
+
 
 export const tasks = [
   {
@@ -78,32 +118,40 @@ export const leaderboard = [
   { id: 4, name: "Sam", points: 310, avatar: "S" },
 ];
 
+
 export const rewards = [
   {
     id: 1,
     title: "Curious Mind",
-    description: "Complete your first five daily videos.",
+    description: "Complete 10 daily videos with your groups.",
     points: 100,
-    icon: "book-open",
+    icon: "✧",
     unlocked: true,
+    progress: 6,
+    goal: 10,
   },
   {
     id: 2,
     title: "Better Together",
-    description: "Complete a group challenge together.",
+    description: "Help your group reach its weekly watch goal.",
     points: 200,
-    icon: "users",
+    icon: "♧",
     unlocked: false,
+    progress: 6,
+    goal: 8,
   },
   {
     id: 3,
     title: "Steady Steps",
-    description: "Maintain a seven-day streak.",
+    description: "Complete daily tasks consistently.",
     points: 150,
-    icon: "calendar-check",
+    icon: "✓",
     unlocked: true,
+    progress: 4,
+    goal: 7,
   },
 ];
+
 
 export const curatorRotation = [
   { id: 1, name: "Maya", day: "Monday" },

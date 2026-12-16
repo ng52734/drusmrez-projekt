@@ -1,3 +1,4 @@
+
 export default function TaskList({
     tasks,
     onToggle,
@@ -11,19 +12,19 @@ export default function TaskList({
                     key={task.id}
                 >
                     <button
-                        className={`fc-task-check ${task.done ? 'done' : ''}`}
+                        className={`fc-task-check ${task.completed ? 'done' : ''}`}
                         onClick={() => onToggle(task.id)}
-                        aria-label={`${task.done ? 'Mark incomplete' : 'Complete'} ${task.label}`}
+                        aria-label={`${task.completed ? 'Mark incomplete' : 'Complete'} ${task.title}`}
                     >
-                        {task.done ? '✓' : ''}
+                        {task.completed ? '✓' : ''}
                     </button>
 
-                    <span className={task.done ? 'task-done' : ''}>
-                        {task.label}
+                    <span className={task.completed ? 'task-done' : ''}>
+                        {task.title}
                     </span>
 
                     <small>
-                        {task.done ? 'Completed' : 'To do'}
+                        {task.completed ? 'Completed' : 'To do'}
                     </small>
                 </div>
             ))}

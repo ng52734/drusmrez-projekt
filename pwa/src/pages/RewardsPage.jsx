@@ -1,28 +1,6 @@
-import SectionHeading from '../components/SectionHeading.jsx';
 
-const rewards = [
-    [
-        '✧',
-        'Curious mind',
-        'Complete 10 daily videos with your groups.',
-        '6 / 10 completed',
-        60
-    ],
-    [
-        '♧',
-        'Better together',
-        'Help your group reach its weekly watch goal.',
-        '6 / 8 members watched',
-        75
-    ],
-    [
-        '✓',
-        'Steady steps',
-        'Complete daily tasks consistently.',
-        '4 / 7 days',
-        57
-    ]
-];
+import SectionHeading from '../components/SectionHeading.jsx';
+import { rewards } from '../data/sampleData.js';
 
 export default function RewardsPage() {
     return (
@@ -33,40 +11,46 @@ export default function RewardsPage() {
             />
 
             <div className="fc-rewards-grid">
-                {rewards.map(([icon, title, desc, progress, pct]) => (
-                    <article
-                        className="fc-panel fc-reward"
-                        key={title}
-                    >
-                        <span className="fc-reward-icon">
-                            {icon}
-                        </span>
+                {rewards.map(reward => {
+                    const percentage = Math.min(
+                        100,
+                        Math.round((reward.progress / reward.goal) * 100)
+                    );
 
-                        <span className="fc-overline">
-                            MILESTONE
-                        </span>
+                    return (
+                        <article
+                            className={`fc-panel fc-reward ${reward.unlocked ? 'unlocked' : 'locked'}`}
+                            key={reward.id}
+                        >
+                            <span className="fc-reward-icon">
+                                {reward.icon}
+                            </span>
 
-                        <h3>
-                            {title}
-                        </h3>
+                            <span className="fc-overline">
+                                {reward.unlocked ? 'UNLOCKED' : 'MILESTONE'}
+                            </span>
 
-                        <p>
-                            {desc}
-                        </p>
+                            <h3>{reward.title}</h3>
 
-                        <b>
-                            {progress}
-                        </b>
+                            <p>{reward.description}</p>
 
-                        <div className="fc-progress">
-                            <span
-                                style={{
-                                    width: `${pct}%`
-                                }}
-                            />
-                        </div>
-                    </article>
-                ))}
+                            <div className="fc-reward-points">
+                                <b>{reward.points} points</b>
+                                <span>
+                                    {reward.unlocked ? 'Reward earned' : 'Locked'}
+                                </span>
+                            </div>
+
+                            <b className="fc-reward-progress-label">
+                                {reward.progress} / {reward.goal} completed
+                            </b>
+
+                            <div className="fc-progress">
+                                <span style={{ width: `${percentage}%` }} />
+                            </div>
+                        </article>
+                    );
+                })}
             </div>
         </>
     );

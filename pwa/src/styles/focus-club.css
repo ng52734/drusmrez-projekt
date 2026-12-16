@@ -1066,3 +1066,296 @@ button {
         object-fit: cover;
         display: block;
     }
+
+    .fc-modal h2 {
+        color: #302b3d;
+        font-weight: 700;
+    }
+
+    .fc-group-card h3 {
+        color: #302b3d;
+        font-weight: 700;
+    }
+
+    .fc-group-detail h2,
+    .fc-group-detail h3 {
+        color: #302b3d;
+        font-weight: 700;
+    }
+
+    .fc-group-progress {
+        margin: 18px 0;
+    }
+
+    .fc-group-progress-label {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+        font-size: 13px;
+        color: #777184;
+    }
+
+    .fc-group-progress-label b {
+        color: #302b3d;
+    }
+
+    .fc-group-members {
+        margin: 28px 0;
+    }
+
+    .fc-member-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 16px;
+    }
+
+    .fc-member-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px;
+        background: #f8f7fb;
+        border-radius: 12px;
+        color: #302b3d;
+        font-size: 14px;
+    }
+
+    .fc-member-avatar {
+        width: 34px;
+        height: 34px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        background: #e9e3f5;
+        color: #66518a;
+        font-weight: 600;
+        flex-shrink: 0;
+    }
+
+    .fc-member-item small {
+        margin-left: auto;
+        color: #817294;
+        font-size: 11px;
+    }
+
+    @media (max-width: 600px) {
+        .fc-member-list {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .fc-video-discussion {
+    margin-top: 28px;
+    padding: 26px;
+    background: #ffffff;
+    border: 1px solid #eeebf2;
+    border-radius: 18px;
+    }
+
+    .fc-discussion-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 22px;
+    }
+
+    .fc-discussion-heading h2 {
+        margin: 0 0 6px;
+        color: #302b3d;
+        font-size: 19px;
+    }
+
+    .fc-discussion-heading p {
+        margin: 0;
+        color: #817b8c;
+        font-size: 14px;
+    }
+
+    .fc-discussion-heading > span {
+        color: #817294;
+        font-size: 13px;
+    }
+
+    .fc-comment-list {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+    }
+
+    .fc-comment {
+        display: flex;
+        gap: 12px;
+    }
+
+    .fc-comment-avatar {
+        width: 38px;
+        height: 38px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        background: #e9e3f5;
+        color: #66518a;
+        font-weight: 600;
+    }
+
+    .fc-comment-content {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .fc-comment-meta {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 6px;
+    }
+
+    .fc-comment-meta b {
+        color: #302b3d;
+        font-size: 14px;
+    }
+
+    .fc-comment-meta small {
+        color: #a09aa9;
+        font-size: 12px;
+    }
+
+    .fc-comment-content p {
+        margin: 0;
+        color: #686273;
+        font-size: 14px;
+        line-height: 1.6;
+    }
+
+    @media (max-width: 600px) {
+        .fc-video-discussion {
+            padding: 20px;
+        }
+
+        .fc-discussion-heading {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+    }
+
+    .fc-comment-form {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 26px;
+        padding-bottom: 24px;
+        border-bottom: 1px solid #eeebf2;
+    }
+
+    .fc-comment-input-area {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 10px;
+    }
+
+    .fc-comment-input-area textarea {
+        width: 100%;
+        padding: 13px;
+        border: 1px solid #e8e4ed;
+        border-radius: 12px;
+        resize: vertical;
+        font: inherit;
+        font-size: 14px;
+        color: #302b3d;
+        background: #faf9fc;
+    }
+
+    .fc-comment-input-area textarea:focus {
+        outline: none;
+        border-color: #a99ac5;
+    }
+
+    .fc-comment-input-area button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .fc-comment-avatar img {
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        object-fit: cover;
+    }
+
+    .fc-comment-form {
+    align-items: flex-start;
+    width: 100%;
+    min-width: 0;
+    }
+
+    .fc-comment-form > .fc-comment-avatar {
+        flex: 0 0 38px;
+        width: 38px;
+        height: 38px;
+    }
+
+    .fc-comment-input-area {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .fc-comment-input-area textarea {
+        box-sizing: border-box;
+        display: block;
+        min-width: 0;
+    }
+
+    .fc-tasks-complete {
+        margin: 18px 0;
+        padding: 14px;
+        background: #edf6ef;
+        color: #39734b;
+        border-radius: 12px;
+        font-size: 14px;
+    }
+
+    .fc-task-check {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        line-height: 1;
+        text-align: center;
+    }
+
+    .fc-reward-points {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        margin: 20px 0 14px;
+        color: #66518a;
+        font-size: 13px;
+    }
+
+    .fc-reward-points span {
+        color: #8c8498;
+    }
+
+    .fc-reward-progress-label {
+        display: block;
+        margin-bottom: 9px;
+        color: #625b70;
+        font-size: 13px;
+    }
+
+    .fc-reward.locked {
+        opacity: 0.85;
+    }
+
+    .fc-reward.unlocked .fc-reward-icon {
+        background: #edf6ef;
+        color: #39734b;
+    }
