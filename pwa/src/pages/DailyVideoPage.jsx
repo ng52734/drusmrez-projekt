@@ -1,66 +1,605 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import SectionHeading from '../components/SectionHeading.jsx';
-import DailyVideoCard from '../components/DailyVideoCard.jsx';
+import { supabase } from '../lib/supabase.js';
 
-const initialComments = [
-    {
-        id: 1,
-        name: "Maya",
-        avatar: "M",
-        time: "2 hours ago",
-        text: "I really liked the reminder to slow down and focus on one thing at a time."
-    },
-    {
-        id: 2,
-        name: "Leo",
-        avatar: "L",
-        time: "1 hour ago",
-        text: "This made me think about how often I rush through things without enjoying them."
-    },
-    {
-        id: 3,
-        name: "Sam",
-        avatar: "S",
-        time: "30 minutes ago",
-        text: "A really interesting perspective. Definitely worth discussing!"
+function getTodayDate() {
+    const date = new Date();
+
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
+}
+
+function getYouTubeVideoId(value) {
+    try {
+        const url = new URL(value);
+
+        if (url.hostname === 'youtu.be') {
+            return url.pathname.slice(1).split('/')[0] || null;
+        }
+
+        if (
+            url.hostname === 'youtube.com' ||
+            url.hostname === 'www.youtube.com' ||
+            url.hostname === 'm.youtube.com'
+        ) {
+            if (url.pathname === '/watch') {
+                return url.searchParams.get('v');
+            }
+
+            const parts = url.pathname.split('/');
+
+            if (['embed', 'shorts'].includes(parts[1])) {
+                return parts[2] || null;
+            }
+        }
+
+        return null;
+    } catch {
+        return null;
     }
-];
+}
 
-export default function DailyVideoPage({ video, onWatch }) {
+function formatWatchTime(seconds) {
+    const safeSeconds = Math.max(0, seconds || 0);
+    const minutes = Math.floor(safeSeconds / 60);
+    const remainingSeconds = safeSeconds % 60;
+
+    if (minutes === 0) {
+        return `${remainingSeconds}s`;
+    }
+
+    return `${minutes}m ${remainingSeconds}s`;
+}
+
+export default function DailyVideoPage({
+    groups = [],
+    groupsLoading = false,
+}) {
     const { user } = useAuth();
 
-    const [comments, setComments] = useState(initialComments);
-    const [newComment, setNewComment] = useState('');
+    const [selectedGroupId, setSelectedGroupId] = useState('');
+    const [assignment, setAssignment] = useState(null);
+    const [loadingAssignment, setLoadingAssignment] = useState(false);
+    const [assignmentError, setAssignmentError] = useState('');
 
-    const displayName =
-        user?.user_metadata?.full_name ||
-        user?.user_metadata?.name ||
-        user?.email?.split('@')[0] ||
-        'You';
+    const [groupMembers, setGroupMembers] = useState([]);
+    const [watchProgress, setWatchProgress] = useState([]);
+    const [loadingProgress, setLoadingProgress] = useState(false);
+    const [progressError, setProgressError] = useState('');
 
-    const avatar =
-        displayName.charAt(0).toUpperCase();
+    const [title, setTitle] = useState('');
+    const [videoUrl, setVideoUrl] = useState('');
+    const [creator, setCreator] = useState('');
+    const [duration, setDuration] = useState('');
 
-    function handlePostComment(event) {
+    const [submitting, setSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState('');
+    const [submitSuccess, setSubmitSuccess] = useState('');
+
+    const [refreshKey, setRefreshKey] = useState(0);
+
+    const [comments, setComments] = useState([]);
+    const [loadingComments, setLoadingComments] = useState(false);
+    const [commentsError, setCommentsError] = useState('');
+    const [commentText, setCommentText] = useState('');
+    const [submittingComment, setSubmittingComment] = useState(false);
+    const [commentSuccess, setCommentSuccess] = useState('');
+    const [commentsRefreshKey, setCommentsRefreshKey] = useState(0);
+
+    const [votes, setVotes] = useState([]);
+    const [loadingVotes, setLoadingVotes] = useState(false);
+    const [votesError, setVotesError] = useState('');
+    const [submittingVote, setSubmittingVote] = useState(false);
+    const [voteSuccess, setVoteSuccess] = useState('');
+
+    useEffect(() => {
+        let cancelled = false;
+
+        async function loadComments() {
+            if (!assignment?.id || !selectedGroupId || !user) {
+                setComments([]);
+                return;
+            }
+
+            setLoadingComments(true);
+            setCommentsError('');
+
+            try {
+                const { data, error } = await supabase
+                    .from('comments')
+                    .select(`
+                        id,
+                        assignment_id,
+                        user_id,
+                        content,
+                        created_at
+                    `)
+                    .eq('assignment_id', assignment.id)
+                    .order('created_at', { ascending: true });
+
+                if (error) throw error;
+
+                if (!cancelled) {
+                    setComments(data || []);
+                }
+            } catch (error) {
+                console.error('Comments loading error:', error);
+
+                if (!cancelled) {
+                    setCommentsError(
+                        error.message || 'Could not load comments.'
+                    );
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoadingComments(false);
+                }
+            }
+        }
+
+        loadComments();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [assignment?.id, selectedGroupId, user, commentsRefreshKey]);
+
+
+    useEffect(() => {
+        if (!assignment?.id || !user) {
+            return;
+        }
+
+        const channel = supabase
+            .channel(`comments-${assignment.id}`)
+            .on(
+                'postgres_changes',
+                {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'comments',
+                    filter: `assignment_id=eq.${assignment.id}`,
+                },
+                payload => {
+                    const newComment = payload.new;
+
+                    setComments(previous => {
+                        const alreadyExists = previous.some(
+                            comment => comment.id === newComment.id
+                        );
+
+                        if (alreadyExists) {
+                            return previous;
+                        }
+
+                        return [...previous, newComment];
+                    });
+                }
+            )
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
+    }, [assignment?.id, user]);
+
+
+    useEffect(() => {
+        if (groups.length === 0) {
+            setSelectedGroupId('');
+            return;
+        }
+
+        const groupStillExists = groups.some(
+            group => group.id === selectedGroupId
+        );
+
+        if (!groupStillExists) {
+            setSelectedGroupId(groups[0].id);
+        }
+    }, [groups, selectedGroupId]);
+
+    const selectedGroup = groups.find(
+        group => group.id === selectedGroupId
+    );
+
+    useEffect(() => {
+        let cancelled = false;
+
+        async function loadAssignment() {
+            if (!selectedGroupId || !user) {
+                setAssignment(null);
+                setGroupMembers([]);
+                setWatchProgress([]);
+                return;
+            }
+
+            setLoadingAssignment(true);
+            setAssignmentError('');
+            setAssignment(null);
+            setWatchProgress([]);
+            setGroupMembers([]);
+
+            try {
+                const { data, error } = await supabase
+                    .from('daily_video_assignments')
+                    .select(`
+                        id,
+                        group_id,
+                        curator_id,
+                        assigned_date,
+                        youtube_video_id,
+                        title,
+                        url,
+                        creator,
+                        thumbnail_url,
+                        duration_sec
+                    `)
+                    .eq('group_id', selectedGroupId)
+                    .eq('assigned_date', getTodayDate())
+                    .maybeSingle();
+
+                if (error) throw error;
+
+                if (!cancelled) {
+                    setAssignment(data);
+                }
+            } catch (error) {
+                console.error('Daily video loading error:', error);
+
+                if (!cancelled) {
+                    setAssignmentError(
+                        error.message || 'Could not load today’s video.'
+                    );
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoadingAssignment(false);
+                }
+            }
+        }
+
+        loadAssignment();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedGroupId, user, refreshKey]);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        async function loadWatchProgress() {
+            if (!selectedGroupId || !assignment?.id || !user) {
+                setGroupMembers([]);
+                setWatchProgress([]);
+                setProgressError('');
+                return;
+            }
+
+            setLoadingProgress(true);
+            setProgressError('');
+
+            try {
+                const [membersResult, progressResult] = await Promise.all([
+                    supabase.rpc('get_group_members', {
+                        p_group_id: selectedGroupId,
+                    }),
+
+                    supabase
+                        .from('video_watch_progress')
+                        .select(`
+                            id,
+                            assignment_id,
+                            group_id,
+                            user_id,
+                            watched_seconds,
+                            completed,
+                            completed_at,
+                            updated_at
+                        `)
+                        .eq('assignment_id', assignment.id)
+                        .eq('group_id', selectedGroupId),
+                ]);
+
+                if (membersResult.error) {
+                    throw membersResult.error;
+                }
+
+                if (progressResult.error) {
+                    throw progressResult.error;
+                }
+
+                if (!cancelled) {
+                    setGroupMembers(membersResult.data || []);
+                    setWatchProgress(progressResult.data || []);
+                }
+            } catch (error) {
+                console.error('Watch progress loading error:', error);
+
+                if (!cancelled) {
+                    setProgressError(
+                        error.message || 'Could not load group watch progress.'
+                    );
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoadingProgress(false);
+                }
+            }
+        }
+
+        loadWatchProgress();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedGroupId, assignment?.id, user, refreshKey]);
+
+
+    useEffect(() => {
+        let cancelled = false;
+
+        async function loadVotes() {
+            if (!assignment?.id || !selectedGroupId || !user) {
+                setVotes([]);
+                return;
+            }
+
+            setLoadingVotes(true);
+            setVotesError('');
+
+            try {
+                const { data, error } = await supabase
+                    .from('video_votes')
+                    .select('id, assignment_id, user_id, vote, created_at')
+                    .eq('assignment_id', assignment.id);
+
+                if (error) throw error;
+
+                if (!cancelled) {
+                    setVotes(data || []);
+                }
+            } catch (error) {
+                console.error('Vote loading error:', error);
+
+                if (!cancelled) {
+                    setVotesError(
+                        error.message || 'Could not load votes.'
+                    );
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoadingVotes(false);
+                }
+            }
+        }
+
+        loadVotes();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [assignment?.id, selectedGroupId, user]);
+
+
+    async function handleVote(vote) {
+        if (!assignment?.id || submittingVote) return;
+
+        setSubmittingVote(true);
+        setVotesError('');
+        setVoteSuccess('');
+
+        try {
+            const { error } = await supabase.rpc('submit_video_vote', {
+                p_assignment_id: assignment.id,
+                p_vote: vote,
+            });
+
+            if (error) throw error;
+
+            // Update the displayed vote immediately.
+            setVotes(previous => {
+                const existingVote = previous.find(
+                    item => item.user_id === user.id
+                );
+
+                if (existingVote) {
+                    return previous.map(item =>
+                        item.user_id === user.id
+                            ? { ...item, vote }
+                            : item
+                    );
+                }
+
+                return [
+                    ...previous,
+                    {
+                        id: `temporary-${user.id}`,
+                        assignment_id: assignment.id,
+                        user_id: user.id,
+                        vote,
+                        created_at: new Date().toISOString(),
+                    },
+                ];
+            });
+
+            setVoteSuccess('Your vote has been saved!');
+        } catch (error) {
+            console.error('Vote submission error:', error);
+
+            setVotesError(
+                error.message || 'Could not save your vote.'
+            );
+        } finally {
+            setSubmittingVote(false);
+        }
+    }
+
+
+    async function handleSubmitComment(event) {
         event.preventDefault();
 
-        const text = newComment.trim();
+        const cleanComment = commentText.trim();
 
-        if (!text) return;
+        setCommentsError('');
+        setCommentSuccess('');
 
-        const comment = {
-            id: Date.now(),
-            name: displayName,
-            avatar,
-            time: 'Just now',
-            text
-        };
+        if (!cleanComment) {
+            setCommentsError('Please write a comment first.');
+            return;
+        }
 
-        setComments(current => [comment, ...current]);
-        setNewComment('');
+        if (!assignment?.id) {
+            setCommentsError('There is no daily video assigned.');
+            return;
+        }
+
+        const myProgress = watchProgress.find(
+            progress => progress.user_id === user?.id
+        );
+
+        if (!myProgress?.completed) {
+            setCommentsError(
+                'You need to complete the daily video before commenting.'
+            );
+            return;
+        }
+
+        setSubmittingComment(true);
+
+        try {
+            const { error } = await supabase.rpc(
+                'submit_video_comment',
+                {
+                    p_assignment_id: assignment.id,
+                    p_content: cleanComment,
+                }
+            );
+
+            if (error) throw error;
+
+            setCommentText('');
+            setCommentSuccess('Your comment was posted!');
+
+            setCommentsRefreshKey(previous => previous + 1);
+        } catch (error) {
+            console.error('Comment submission error:', error);
+
+            setCommentsError(
+                error.message || 'Could not submit your comment.'
+            );
+        } finally {
+            setSubmittingComment(false);
+        }
     }
+
+    async function handleSubmitVideo(event) {
+        event.preventDefault();
+
+        setSubmitError('');
+        setSubmitSuccess('');
+
+        const cleanTitle = title.trim();
+        const cleanUrl = videoUrl.trim();
+        const videoId = getYouTubeVideoId(cleanUrl);
+
+        if (!cleanTitle) {
+            setSubmitError('Please enter a video title.');
+            return;
+        }
+
+        if (!videoId) {
+            setSubmitError(
+                'Please enter a valid YouTube video URL.'
+            );
+            return;
+        }
+
+        const durationValue = duration.trim()
+            ? Number(duration)
+            : null;
+
+        if (
+            durationValue !== null &&
+            (!Number.isInteger(durationValue) || durationValue <= 0)
+        ) {
+            setSubmitError('Duration must be a positive number of seconds.');
+            return;
+        }
+
+        setSubmitting(true);
+
+        try {
+            const { error } = await supabase.rpc(
+                'create_daily_video_assignment',
+                {
+                    p_group_id: selectedGroupId,
+                    p_youtube_video_id: videoId,
+                    p_title: cleanTitle,
+                    p_url: cleanUrl,
+                    p_creator: creator.trim() || null,
+                    p_thumbnail_url:
+                        `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
+                    p_duration_sec: durationValue,
+                }
+            );
+
+            if (error) throw error;
+
+            setSubmitSuccess('Today’s video was submitted successfully!');
+            setTitle('');
+            setVideoUrl('');
+            setCreator('');
+            setDuration('');
+
+            setRefreshKey(previous => previous + 1);
+        } catch (error) {
+            console.error('Video submission error:', error);
+
+            setSubmitError(
+                error.message || 'Could not submit the daily video.'
+            );
+        } finally {
+            setSubmitting(false);
+        }
+    }
+
+    if (groupsLoading) {
+        return <p>Loading your groups...</p>;
+    }
+
+    if (groups.length === 0) {
+        return (
+            <>
+                <SectionHeading
+                    title="Daily Video"
+                    subtitle="One thoughtful video, chosen by your group."
+                />
+
+                <section className="fc-panel">
+                    <h3>Join or create a group first</h3>
+                    <p>
+                        Your daily video is selected separately by each group.
+                        Once you belong to a group, its daily video will appear
+                        here.
+                    </p>
+                </section>
+            </>
+        );
+    }
+
+    const isCurator =
+        selectedGroup?.curatorUserId === user?.id;
+
+    const completedCount = watchProgress.filter(
+        progress => progress.completed
+    ).length;
 
     return (
         <>
@@ -69,76 +608,542 @@ export default function DailyVideoPage({ video, onWatch }) {
                 subtitle="One thoughtful video, chosen by your group."
             />
 
-            <DailyVideoCard video={video} onWatch={onWatch} />
+            <section className="fc-panel fc-daily-video-selector">
+                <label htmlFor="daily-video-group">
+                    Choose a group
+                </label>
 
-            <div className="fc-info-panel">
-                <b>Watch together, at your own pace</b>
-                <p>
-                    Your group can see everyone's progress once they finish
-                    the daily pick.
-                </p>
-            </div>
-
-            <section className="fc-video-discussion">
-                <div className="fc-discussion-heading">
-                    <div>
-                        <h2>Group discussion</h2>
-                        <p>Share your thoughts about today's video.</p>
-                    </div>
-
-                    <span>{comments.length} comments</span>
-                </div>
-
-                <form
-                    className="fc-comment-form"
-                    onSubmit={handlePostComment}
+                <select
+                    id="daily-video-group"
+                    value={selectedGroupId}
+                    onChange={event => {
+                        setSelectedGroupId(event.target.value);
+                        setSubmitError('');
+                        setSubmitSuccess('');
+                    }}
                 >
-                    <div className="fc-comment-avatar">
-                        {user?.user_metadata?.avatar_url ? (
-                            <img
-                                src={user.user_metadata.avatar_url}
-                                alt=""
-                            />
-                        ) : avatar}
+                    {groups.map(group => (
+                        <option key={group.id} value={group.id}>
+                            {group.name}
+                        </option>
+                    ))}
+                </select>
+            </section>
+
+            {loadingAssignment ? (
+                <section className="fc-panel">
+                    <p>Loading today's video...</p>
+                </section>
+            ) : assignmentError ? (
+                <section className="fc-panel">
+                    <p className="fc-login-error">{assignmentError}</p>
+                </section>
+            ) : assignment ? (
+                <section className="fc-panel fc-daily-video">
+                    <span className="fc-overline">
+                        TODAY'S GROUP PICK
+                    </span>
+
+                    <h2>{assignment.title}</h2>
+
+                    {assignment.creator && (
+                        <p>By {assignment.creator}</p>
+                    )}
+
+                    {assignment.duration_sec && (
+                        <p className="fc-footnote">
+                            {Math.floor(assignment.duration_sec / 60)} min
+                            {' '}
+                            {assignment.duration_sec % 60} sec
+                        </p>
+                    )}
+
+                    <div className="fc-youtube-frame">
+                        <iframe
+                            src={`https://www.youtube-nocookie.com/embed/${assignment.youtube_video_id}`}
+                            title={assignment.title}
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                            allowFullScreen
+                        />
                     </div>
 
-                    <div className="fc-comment-input-area">
-                        <textarea
-                            value={newComment}
-                            onChange={event => setNewComment(event.target.value)}
-                            placeholder="Share your thoughts..."
-                            rows="3"
-                        />
+                    <a
+                        href={assignment.url}
+                        target="_blank"
+                        rel="noreferrer"
+                    >
+                        Open on YouTube
+                    </a>
+                </section>
+            ) : (
+                <section className="fc-panel">
+                    <h3>No video assigned today</h3>
+
+                    {isCurator ? (
+                        <p>
+                            You're today's curator! Choose a YouTube video
+                            for your group below.
+                        </p>
+                    ) : (
+                        <p>
+                            Today's curator is {selectedGroup?.curator || 'not assigned'}.
+                            The daily video will appear here once it has
+                            been selected.
+                        </p>
+                    )}
+                </section>
+            )}
+
+
+            {assignment && (
+                <section className="fc-panel fc-voting">
+                    <h3>What did you think?</h3>
+
+                    <p className="fc-voting-subtitle">
+                        Would you recommend today's video to your group?
+                    </p>
+
+                    {loadingVotes ? (
+                        <p>Loading votes...</p>
+                    ) : (
+                        <>
+                            <div className="fc-voting-results">
+                                <div className="fc-voting-result">
+                                    <strong>
+                                        {votes.filter(item => item.vote === 'yes').length}
+                                    </strong>
+                                    <span>Recommend</span>
+                                </div>
+
+                                <div className="fc-voting-result">
+                                    <strong>
+                                        {votes.filter(item => item.vote === 'no').length}
+                                    </strong>
+                                    <span>Don't recommend</span>
+                                </div>
+                            </div>
+
+                            {votesError && (
+                                <p className="fc-login-error">{votesError}</p>
+                            )}
+
+                            <div className="fc-voting-buttons">
+                                <button
+                                    type="button"
+                                    className={`fc-button ${
+                                        votes.some(
+                                            item =>
+                                                item.user_id === user?.id &&
+                                                item.vote === 'yes'
+                                        )
+                                            ? 'fc-vote-selected'
+                                            : ''
+                                    }`}
+                                    onClick={() => handleVote('yes')}
+                                    disabled={submittingVote}
+                                >
+                                    Recommend
+                                </button>
+
+                                <button
+                                    type="button"
+                                    className={`fc-button fc-vote-no ${
+                                        votes.some(
+                                            item =>
+                                                item.user_id === user?.id &&
+                                                item.vote === 'no'
+                                        )
+                                            ? 'fc-vote-selected'
+                                            : ''
+                                    }`}
+                                    onClick={() => handleVote('no')}
+                                    disabled={submittingVote}
+                                >
+                                    Don't recommend
+                                </button>
+                            </div>
+
+                            {voteSuccess && (
+                                <p className="fc-success-message">
+                                    {voteSuccess}
+                                </p>
+                            )}
+
+                            <p className="fc-voting-note">
+                                You can change your vote at any time.
+                            </p>
+                        </>
+                    )}
+                </section>
+            )}
+
+
+            {assignment && (
+                <section className="fc-panel fc-watch-progress">
+                    <div className="fc-watch-progress-heading">
+                        <div>
+                            <h3>Group watch progress</h3>
+                            <p>
+                                See how everyone is getting along with today's
+                                video.
+                            </p>
+                        </div>
+
+                        <span className="fc-watch-progress-count">
+                            {completedCount}/{groupMembers.length} completed
+                        </span>
+                    </div>
+
+                    {loadingProgress ? (
+                        <p>Loading group progress...</p>
+                    ) : progressError ? (
+                        <p className="fc-login-error">{progressError}</p>
+                    ) : groupMembers.length === 0 ? (
+                        <p>No group members found.</p>
+                    ) : (
+                        <div className="fc-watch-progress-list">
+                            {groupMembers.map(member => {
+                                const progress = watchProgress.find(
+                                    item => item.user_id === member.user_id
+                                );
+
+                                const completed = progress?.completed === true;
+                                const watchedSeconds =
+                                    progress?.watched_seconds || 0;
+
+                                const percentage =
+                                    assignment.duration_sec &&
+                                    watchedSeconds > 0
+                                        ? Math.min(
+                                            100,
+                                            Math.round(
+                                                (watchedSeconds /
+                                                    assignment.duration_sec) *
+                                                    100
+                                            )
+                                        )
+                                        : 0;
+
+                                const memberName =
+                                    member.display_name ||
+                                    member.username ||
+                                    'Group member';
+
+                                return (
+                                    <div
+                                        className="fc-watch-progress-member"
+                                        key={member.user_id}
+                                    >
+                                        <div className="fc-watch-progress-member-top">
+                                            <div className="fc-watch-progress-identity">
+                                                {member.avatar_url ? (
+                                                    <img
+                                                        src={member.avatar_url}
+                                                        alt=""
+                                                        className="fc-watch-progress-avatar"
+                                                    />
+                                                ) : (
+                                                    <div className="fc-watch-progress-avatar fc-watch-progress-avatar-placeholder">
+                                                        {memberName
+                                                            .charAt(0)
+                                                            .toUpperCase()}
+                                                    </div>
+                                                )}
+
+                                                <div>
+                                                    <strong>{memberName}</strong>
+                                                    {member.user_id === user?.id && (
+                                                        <span className="fc-watch-progress-you">
+                                                            You
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            <span
+                                                className={
+                                                    completed
+                                                        ? 'fc-watch-status fc-watch-status-completed'
+                                                        : 'fc-watch-status'
+                                                }
+                                            >
+                                                {completed
+                                                    ? 'Completed'
+                                                    : progress
+                                                        ? 'In progress'
+                                                        : 'Not started'}
+                                            </span>
+                                        </div>
+
+                                        <div className="fc-watch-progress-track">
+                                            <div
+                                                className="fc-watch-progress-fill"
+                                                style={{
+                                                    width: `${percentage}%`,
+                                                }}
+                                            />
+                                        </div>
+
+                                        <div className="fc-watch-progress-details">
+                                            <span>
+                                                {formatWatchTime(watchedSeconds)}
+                                                {' '}watched
+                                            </span>
+
+                                            {assignment.duration_sec && (
+                                                <span>{percentage}%</span>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+
+                    <p className="fc-watch-progress-note">
+                        Progress appears when a viewing session is recorded.
+                        Completion is based on the tracking system.
+                    </p>
+                </section>
+            )}
+
+            {assignment && (
+                <section className="fc-panel fc-comments">
+                    <h3>Group discussion</h3>
+
+                    <p className="fc-comments-subtitle">
+                        Share your thoughts about today's video.
+                    </p>
+
+                    {loadingComments ? (
+                        <p>Loading comments...</p>
+                    ) : commentsError && comments.length === 0 ? (
+                        <p className="fc-login-error">{commentsError}</p>
+                    ) : comments.length === 0 ? (
+                        <p className="fc-comments-empty">
+                            No comments yet. Be the first to share your thoughts!
+                        </p>
+                    ) : (
+                        <div className="fc-comments-list">
+                            {comments.map(comment => {
+                                const author = groupMembers.find(
+                                    member => member.user_id === comment.user_id
+                                );
+
+                                const authorName =
+                                    author?.display_name ||
+                                    author?.username ||
+                                    'Group member';
+
+                                return (
+                                    <article
+                                        className="fc-comment"
+                                        key={comment.id}
+                                    >
+                                        <div className="fc-comment-avatar">
+                                            {author?.avatar_url ? (
+                                                <img
+                                                    src={author.avatar_url}
+                                                    alt=""
+                                                />
+                                            ) : (
+                                                <span>
+                                                    {authorName
+                                                        .charAt(0)
+                                                        .toUpperCase()}
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        <div className="fc-comment-content">
+                                            <div className="fc-comment-header">
+                                                <strong>{authorName}</strong>
+
+                                                <span>
+                                                    {new Date(
+                                                        comment.created_at
+                                                    ).toLocaleString()}
+                                                </span>
+                                            </div>
+
+                                            <p>{comment.content}</p>
+                                        </div>
+                                    </article>
+                                );
+                            })}
+                        </div>
+                    )}
+
+                    {commentsError && comments.length > 0 && (
+                        <p className="fc-login-error">{commentsError}</p>
+                    )}
+
+                    {watchProgress.some(
+                        progress =>
+                            progress.user_id === user?.id &&
+                            progress.completed
+                    ) ? (
+                        <form
+                            className="fc-comment-form"
+                            onSubmit={handleSubmitComment}
+                        >
+                            <label htmlFor="daily-video-comment">
+                                Write a comment
+                            </label>
+
+                            <textarea
+                                id="daily-video-comment"
+                                value={commentText}
+                                onChange={event => {
+                                    setCommentText(event.target.value);
+                                    setCommentsError('');
+                                    setCommentSuccess('');
+                                }}
+                                placeholder="What did you think of the video?"
+                                maxLength={2000}
+                                rows={3}
+                            />
+
+                            {commentsError && (
+                                <p className="fc-login-error">
+                                    {commentsError}
+                                </p>
+                            )}
+
+                            {commentSuccess && (
+                                <p className="fc-success-message">
+                                    {commentSuccess}
+                                </p>
+                            )}
+
+                            <button
+                                type="submit"
+                                className="fc-button"
+                                disabled={submittingComment}
+                            >
+                                {submittingComment
+                                    ? 'Posting...'
+                                    : 'Post comment'}
+                            </button>
+                        </form>
+                    ) : (
+                        <p className="fc-comments-locked">
+                            Complete today's video to join the discussion.
+                        </p>
+                    )}
+                </section>
+            )}
+
+            {!assignment && isCurator && (
+                <section className="fc-panel fc-video-submit-form">
+                    <h3>Choose today's video</h3>
+
+                    <p>
+                        Share a YouTube video for everyone in your group
+                        to watch.
+                    </p>
+
+                    <form onSubmit={handleSubmitVideo}>
+                        <div className="fc-form-field">
+                            <label htmlFor="daily-video-title">
+                                Video title
+                            </label>
+
+                            <input
+                                id="daily-video-title"
+                                value={title}
+                                onChange={event =>
+                                    setTitle(event.target.value)
+                                }
+                                placeholder="Enter the video title"
+                                maxLength={200}
+                                required
+                            />
+                        </div>
+
+                        <div className="fc-form-field">
+                            <label htmlFor="daily-video-url">
+                                YouTube URL
+                            </label>
+
+                            <input
+                                id="daily-video-url"
+                                type="url"
+                                value={videoUrl}
+                                onChange={event =>
+                                    setVideoUrl(event.target.value)
+                                }
+                                placeholder="https://www.youtube.com/watch?v=..."
+                                required
+                            />
+                        </div>
+
+                        <div className="fc-form-field">
+                            <label htmlFor="daily-video-creator">
+                                Creator (optional)
+                            </label>
+
+                            <input
+                                id="daily-video-creator"
+                                value={creator}
+                                onChange={event =>
+                                    setCreator(event.target.value)
+                                }
+                                placeholder="Channel or creator name"
+                                maxLength={150}
+                            />
+                        </div>
+
+                        <div className="fc-form-field">
+                            <label htmlFor="daily-video-duration">
+                                Duration in seconds (optional)
+                            </label>
+
+                            <input
+                                id="daily-video-duration"
+                                type="number"
+                                min="1"
+                                step="1"
+                                value={duration}
+                                onChange={event =>
+                                    setDuration(event.target.value)
+                                }
+                                placeholder="e.g. 600"
+                            />
+                        </div>
+
+                        {submitError && (
+                            <p className="fc-login-error">
+                                {submitError}
+                            </p>
+                        )}
+
+                        {submitSuccess && (
+                            <p className="fc-success-message">
+                                {submitSuccess}
+                            </p>
+                        )}
 
                         <button
                             type="submit"
                             className="fc-button"
-                            disabled={!newComment.trim()}
+                            disabled={submitting}
                         >
-                            Post comment
+                            {submitting
+                                ? 'Submitting...'
+                                : "Submit today's video"}
                         </button>
-                    </div>
-                </form>
+                    </form>
+                </section>
+            )}
 
-                <div className="fc-comment-list">
-                    {comments.map(comment => (
-                        <article className="fc-comment" key={comment.id}>
-                            <span className="fc-comment-avatar">
-                                {comment.avatar}
-                            </span>
-
-                            <div className="fc-comment-content">
-                                <div className="fc-comment-meta">
-                                    <b>{comment.name}</b>
-                                    <small>{comment.time}</small>
-                                </div>
-
-                                <p>{comment.text}</p>
-                            </div>
-                        </article>
-                    ))}
-                </div>
-            </section>
+            <div className="fc-info-panel">
+                <b>Watch together, at your own pace</b>
+                <p>
+                    Your group can follow everyone's progress as members
+                    watch the daily pick.
+                </p>
+            </div>
         </>
     );
 }

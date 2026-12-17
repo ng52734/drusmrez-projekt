@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Sidebar from './components/Sidebar.jsx';
 import HomePage from './pages/HomePage.jsx';
 import GroupsPage from './pages/GroupsPage.jsx';
@@ -9,21 +9,38 @@ import LeaderboardPage from './pages/LeaderboardPage.jsx';
 import RewardsPage from './pages/RewardsPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
-//import { groups as initialGroups, tasks as initialTasks } from './data/sampleData.js';
 import { useAuth } from './auth/AuthProvider.jsx';
 import './styles/focus-club.css';
+
 import {
-  profile as sampleProfile,
-  dailyVideo as sampleDailyVideo,
-  groups as initialGroups,
-  tasks as initialTasks
+    profile as sampleProfile,
+    dailyVideo as sampleDailyVideo,
+    tasks as initialTasks
 } from './data/sampleData.js';
 
-export default function App() {
-  const { user, loading, signInWithGoogle, signOut } = useAuth();
+import { supabase } from './lib/supabase.js';
 
+export default function App() {
+    const { user, loading, signInWithGoogle, signOut } = useAuth();
+
+    // Groups state
+    const [groups, setGroups] = useState([]);
+    const [groupsLoading, setGroupsLoading] = useState(true);
+    const [groupsError, setGroupsError] = useState('');
+    const [creatingGroup, setCreatingGroup] = useState(false);
+    const [groupsRefreshKey, setGroupsRefreshKey] = useState(0);
+
+    // Invitations state
+    const [invitations, setInvitations] = useState([]);
+    const [invitationsLoading, setInvitationsLoading] = useState(true);
+    const [invitationsError, setInvitationsError] = useState('');
+    const [invitationActionLoading, setInvitationActionLoading] = useState('');
+    const [invitationsRefreshKey, setInvitationsRefreshKey] = useState(0);
+
+    // General app state
     const [activePage, setActivePage] = useState(() => {
         const page = window.location.hash.replace('#', '');
+
         const validPages = [
             'home',
             'groups',
@@ -36,238 +53,549 @@ export default function App() {
 
         return validPages.includes(page) ? page : 'home';
     });
-  const [tasks, setTasks] = useState(initialTasks);
-  const [selectedGroup, setSelectedGroup] = useState(null);
-  const [showVideo, setShowVideo] = useState(false);
-  const [authError, setAuthError] = useState('');
-  const [signingIn, setSigningIn] = useState(false);
 
-const toggleTask = (id) =>
-    setTasks(current =>
-        current.map(task =>
-            task.id === id
-                ? { ...task, completed: !task.completed }
-                : task
-        )
-    );
+    const [tasks, setTasks] = useState(initialTasks);
+    const [selectedGroup, setSelectedGroup] = useState(null);
+    const [showVideo, setShowVideo] = useState(false);
+    const [authError, setAuthError] = useState('');
+    const [signingIn, setSigningIn] = useState(false);
 
-  const openGroup = group => {
-    setSelectedGroup(group);
-    setActivePage('groups');
-  };
+    // Load groups
+    useEffect(() => {
+        let cancelled = false;
 
-  const goTo = page => {
-    setSelectedGroup(null);
-    setActivePage(page);
-  };
-
-  async function handleGoogleSignIn() {
-    setAuthError('');
-    setSigningIn(true);
-
-    const { error } = await signInWithGoogle();
-
-    if (error) {
-      setAuthError(error.message);
-      setSigningIn(false);
-    }
-  }
-
-  async function handleSignOut() {
-    const { error } = await signOut();
-
-    if (error) {
-      console.error('Sign-out error:', error);
-    }
-  }
-
-  if (loading) {
-    return (
-      <div className="fc-login-screen">
-        <p>Checking your account...</p>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <LoginPage
-        onGoogleSignIn={handleGoogleSignIn}
-        loading={signingIn}
-        error={authError}
-      />
-    );
-  }
-
-  let page;
-
-  if (activePage === 'home') {
-    page = (
-      <HomePage
-          displayName={
-              user.user_metadata?.full_name ||
-              user.user_metadata?.name ||
-              user.email?.split('@')[0] ||
-              'there'
-          }
-          stats={sampleProfile}
-          video={sampleDailyVideo}
-          groups={initialGroups}
-          tasks={tasks}
-          onToggleTask={toggleTask}
-          onOpenGroup={openGroup}
-          onNavigate={goTo}
-          onWatch={() => setShowVideo(true)}
-      />
-    );
-  } else if (activePage === 'groups') {
-    page = (
-      <GroupsPage
-        groups={initialGroups}
-        selectedGroup={selectedGroup}
-        onOpenGroup={openGroup}
-        onBack={() => setSelectedGroup(null)}
-      />
-    );
-  } else if (activePage === 'video') {
-    page = <DailyVideoPage 
-              video={sampleDailyVideo}
-              onWatch={() => setShowVideo(true)} 
-            />;
-  } else if (activePage === 'tasks') {
-    page = <TasksPage tasks={tasks} onToggleTask={toggleTask} />;
-  } else if (activePage === 'leaderboard') {
-    page = <LeaderboardPage />;
-  } else if (activePage === 'rewards') {
-    page = <RewardsPage />;
-  } else {
-    page = <ProfilePage />;
-  }
-
-  return (
-    <div className="fc-app">
-        <Sidebar
-            activePage={activePage}
-            onNavigate={(page) => {
-                setActivePage(page);
-                window.location.hash = page;
-            }}
-            displayName={
-                user.user_metadata?.full_name ||
-                user.user_metadata?.name ||
-                user.email?.split('@')[0] ||
-                'User'
+        async function loadGroups() {
+            if (!user) {
+                setGroups([]);
+                setGroupsLoading(false);
+                return;
             }
-            avatarUrl={user.user_metadata?.avatar_url}
-        />
 
-      <main className="fc-main">
-        <header className="fc-topbar">
-          <div>
-            <span className="fc-overline">YOUR SPACE</span>
+            setGroupsLoading(true);
+            setGroupsError('');
 
-            <h1>
-              {selectedGroup
-                ? selectedGroup.name
-                : ({
-                    home: 'Good to see you',
-                    groups: 'My Groups',
-                    video: 'Daily Video',
-                    tasks: 'Daily Tasks',
-                    leaderboard: 'Leaderboard',
-                    rewards: 'Rewards',
-                    profile: 'My Profile'
-                  }[activePage])
-              }
-            </h1>
-          </div>
+            try {
+                const { data: groupData, error: groupError } = await supabase
+                    .from('groups')
+                    .select('id, name, description')
+                    .order('created_at', { ascending: true });
 
-            <div className="fc-top-user">
-            <span className="fc-avatar avatar-lilac">
-                {user.user_metadata?.avatar_url ? (
-                <img
-                    src={user.user_metadata.avatar_url}
-                    alt="Profile"
-                />
-                ) : (
-                (
+                if (groupError) throw groupError;
+
+                const formattedGroups = await Promise.all(
+                    (groupData || []).map(async (group, index) => {
+                        const { data: members, error: membersError } =
+                            await supabase.rpc('get_group_members', {
+                                p_group_id: group.id
+                            });
+
+                        if (membersError) throw membersError;
+
+                        const memberList = (members || []).map(member => {
+                            const name = member.display_name || 'Member';
+
+                            return {
+                                id: member.member_id,
+                                userId: member.user_id,
+                                name,
+                                avatar: name.charAt(0).toUpperCase(),
+                                avatarUrl: member.avatar_url,
+                                role: member.role,
+                                lastCuratedAt: member.last_curated_at
+                            };
+                        });
+
+                        const { data: curatorId, error: curatorError } =
+                            await supabase.rpc('get_daily_curator', {
+                                p_group_id: group.id
+                            });
+
+                        if (curatorError) throw curatorError;
+
+                        const curator = memberList.find(
+                            member => member.userId === curatorId
+                        );
+
+                        return {
+                            id: group.id,
+                            name: group.name,
+                            description: group.description || '',
+                            members: memberList.length,
+                            curator: curator?.name || 'Not assigned',
+                            curatorUserId: curatorId || 'Not assigned',
+                            color: ['lavender', 'blue', 'green'][index % 3],
+                            tone: ['lavender', 'blue', 'green'][index % 3],
+                            initial: group.name.charAt(0).toUpperCase(),
+                            progress: 0,
+                            memberList
+                        };
+                    })
+                );
+
+                if (!cancelled) {
+                    setGroups(formattedGroups);
+                }
+            } catch (error) {
+                console.error('Groups loading error:', error);
+
+                if (!cancelled) {
+                    setGroupsError(error.message || 'Could not load groups.');
+                }
+            } finally {
+                if (!cancelled) {
+                    setGroupsLoading(false);
+                }
+            }
+        }
+
+        loadGroups();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [user, groupsRefreshKey]);
+
+    // Load pending invitations
+
+    useEffect(() => {
+        if (!user) {
+            setInvitations([]);
+            setInvitationsLoading(false);
+            return;
+        }
+
+        async function loadInvitations() {
+            setInvitationsLoading(true);
+            setInvitationsError('');
+
+            try {
+                const { data, error } = await supabase.rpc(
+                    'get_pending_group_invitations'
+                );
+
+                if (error) {
+                    throw error;
+                }
+
+                setInvitations(
+                    (data || []).map(invitation => ({
+                        id: invitation.invitation_id,
+                        groupId: invitation.group_id,
+                        groupName: invitation.group_name,
+                        invitedBy: invitation.invited_by,
+                        inviterName: invitation.inviter_display_name,
+                        createdAt: invitation.created_at,
+                    }))
+                );
+            } catch (error) {
+                console.error('Error loading invitations:', error);
+                setInvitationsError(
+                    error.message || 'Could not load group invitations.'
+                );
+            } finally {
+                setInvitationsLoading(false);
+            }
+        }
+
+        loadInvitations();
+    }, [user, invitationsRefreshKey]);
+
+
+    // Send an invitation using a username
+    async function handleInviteMember({ groupId, username }) {
+        const cleanUsername = username.trim().replace(/^@/, '');
+
+        try {
+            const { data: users, error: lookupError } = await supabase.rpc(
+                'find_user_by_username',
+                { p_username: cleanUsername }
+            );
+
+            if (lookupError) throw lookupError;
+
+            if (!users || users.length === 0) {
+                return {
+                    error: 'No account found with that username.'
+                };
+            }
+
+            const invitedUser = users[0];
+
+            const { data: existingMember, error: memberError } =
+                await supabase
+                    .from('group_members')
+                    .select('id')
+                    .eq('group_id', groupId)
+                    .eq('user_id', invitedUser.user_id)
+                    .maybeSingle();
+
+            if (memberError) throw memberError;
+
+            if (existingMember) {
+                return {
+                    error: 'This person is already in the group.'
+                };
+            }
+
+            const { data: existingInvitation, error: invitationCheckError } =
+                await supabase
+                    .from('group_invitations')
+                    .select('id')
+                    .eq('group_id', groupId)
+                    .eq('invited_user_id', invitedUser.user_id)
+                    .eq('status', 'pending')
+                    .maybeSingle();
+
+            if (invitationCheckError) throw invitationCheckError;
+
+            if (existingInvitation) {
+                return {
+                    error: 'This person already has a pending invitation.'
+                };
+            }
+
+            const { error: insertError } = await supabase
+                .from('group_invitations')
+                .insert({
+                    group_id: groupId,
+                    invited_by: user.id,
+                    invited_user_id: invitedUser.user_id,
+                    status: 'pending'
+                });
+
+            if (insertError) throw insertError;
+
+            return {};
+        } catch (error) {
+            console.error('Invitation error:', error);
+
+            return {
+                error: error.message || 'Could not send invitation.'
+            };
+        }
+    }
+
+    // Accept or decline an invitation
+
+    async function handleInvitationResponse(invitationId, response) {
+        setInvitationActionLoading(invitationId);
+
+        try {
+            const functionName =
+                response === 'accepted'
+                    ? 'accept_group_invitation'
+                    : 'decline_group_invitation';
+
+            const { error } = await supabase.rpc(functionName, {
+                invitation_id: invitationId,
+            });
+
+            if (error) {
+                return { error: error.message };
+            }
+
+            setInvitationsRefreshKey(previous => previous + 1);
+
+            if (response === 'accepted') {
+                setGroupsRefreshKey(previous => previous + 1);
+            }
+
+            return { success: true };
+        } catch (error) {
+            return {
+                error: error.message || 'Could not update the invitation.',
+            };
+        } finally {
+            setInvitationActionLoading('');
+        }
+    }
+
+
+    // Create a group
+    async function handleCreateGroup({ name, description }) {
+        if (!user) {
+            return {
+                error: 'You must be logged in to create a group.'
+            };
+        }
+
+        setCreatingGroup(true);
+
+        try {
+            const { error } = await supabase
+                .from('groups')
+                .insert({
+                    name,
+                    description: description || null,
+                    created_by: user.id
+                });
+
+            if (error) throw error;
+
+            setGroupsRefreshKey(current => current + 1);
+
+            return {};
+        } catch (error) {
+            console.error('Group creation error:', error);
+
+            return {
+                error: error.message || 'Could not create group.'
+            };
+        } finally {
+            setCreatingGroup(false);
+        }
+    }
+
+    // Toggle daily tasks
+    const toggleTask = id => {
+        setTasks(current =>
+            current.map(task =>
+                task.id === id
+                    ? { ...task, completed: !task.completed }
+                    : task
+            )
+        );
+    };
+
+    // Navigation
+    const openGroup = group => {
+        setSelectedGroup(group);
+        setActivePage('groups');
+        window.location.hash = 'groups';
+    };
+
+    const goTo = page => {
+        setSelectedGroup(null);
+        setActivePage(page);
+        window.location.hash = page;
+    };
+
+    // Google sign-in
+    async function handleGoogleSignIn() {
+        setAuthError('');
+        setSigningIn(true);
+
+        const { error } = await signInWithGoogle();
+
+        if (error) {
+            setAuthError(error.message);
+            setSigningIn(false);
+        }
+    }
+
+    // Sign out
+    async function handleSignOut() {
+        const { error } = await signOut();
+
+        if (error) {
+            console.error('Sign-out error:', error);
+        }
+    }
+
+    if (loading) {
+        return (
+            <div className="fc-login-screen">
+                <p>Checking your account...</p>
+            </div>
+        );
+    }
+
+    if (!user) {
+        return (
+            <LoginPage
+                onGoogleSignIn={handleGoogleSignIn}
+                loading={signingIn}
+                error={authError}
+            />
+        );
+    }
+
+    // Choose the current page
+    let page;
+
+    if (activePage === 'home') {
+        page = (
+            <HomePage
+                displayName={
                     user.user_metadata?.full_name ||
                     user.user_metadata?.name ||
-                    user.email ||
-                    'U'
-                ).charAt(0).toUpperCase()
-                )}
-            </span>
+                    user.email?.split('@')[0] ||
+                    'there'
+                }
+                stats={sampleProfile}
+                video={sampleDailyVideo}
+                groups={groups}
+                tasks={tasks}
+                onToggleTask={toggleTask}
+                onOpenGroup={openGroup}
+                onNavigate={goTo}
+                onWatch={() => setShowVideo(true)}
+            />
+        );
+    } else if (activePage === 'groups') {
+        page = groupsLoading ? (
+            <p>Loading your groups...</p>
+        ) : groupsError ? (
+            <p className="fc-login-error">{groupsError}</p>
+        ) : (
+            <GroupsPage
+                groups={groups}
+                selectedGroup={selectedGroup}
+                onOpenGroup={openGroup}
+                onBack={() => setSelectedGroup(null)}
+                onCreateGroup={handleCreateGroup}
+                creatingGroup={creatingGroup}
+                onInviteMember={handleInviteMember}
+                canInviteMembers={
+                    selectedGroup?.memberList?.some(
+                        member =>
+                            member.userId === user.id &&
+                            ['owner', 'admin'].includes(member.role)
+                    ) || false
+                }
+                invitations={invitations}
+                invitationsLoading={invitationsLoading}
+                invitationsError={invitationsError}
+                invitationActionLoading={invitationActionLoading}
+                onInvitationResponse={handleInvitationResponse}
+            />
+        );
+    } else if (activePage === 'video') {
+        page = (
+            <DailyVideoPage
+                groups={groups}
+                groupsLoading={groupsLoading}
+            />
+        );
+    } else if (activePage === 'tasks') {
+        page = <TasksPage tasks={tasks} onToggleTask={toggleTask} />;
+    } else if (activePage === 'leaderboard') {
+        page = <LeaderboardPage />;
+    } else if (activePage === 'rewards') {
+        page = <RewardsPage />;
+    } else {
+        page = <ProfilePage />;
+    }
 
-            <span>
-                <b>
-                {user.user_metadata?.full_name ||
+    return (
+        <div className="fc-app">
+            <Sidebar
+                activePage={activePage}
+                onNavigate={goTo}
+                displayName={
+                    user.user_metadata?.full_name ||
                     user.user_metadata?.name ||
                     user.email?.split('@')[0] ||
-                    'User'}
-                </b>
-                <small>Member</small>
-            </span>
+                    'User'
+                }
+                avatarUrl={user.user_metadata?.avatar_url}
+            />
 
-            <button
-                onClick={handleSignOut}
-                className="fc-button"
-                style={{ marginLeft: 12 }}
-            >
-                Log out
-            </button>
-            </div>
-        </header>
+            <main className="fc-main">
+                <header className="fc-topbar">
+                    <div>
+                        <span className="fc-overline">YOUR SPACE</span>
 
-        <div className="fc-page">
-          {page}
+                        <h1>
+                            {selectedGroup
+                                ? selectedGroup.name
+                                : {
+                                    home: 'Good to see you',
+                                    groups: 'My Groups',
+                                    video: 'Daily Video',
+                                    tasks: 'Daily Tasks',
+                                    leaderboard: 'Leaderboard',
+                                    rewards: 'Rewards',
+                                    profile: 'My Profile'
+                                }[activePage]
+                            }
+                        </h1>
+                    </div>
+
+                    <div className="fc-top-user">
+                        <span className="fc-avatar avatar-lilac">
+                            {user.user_metadata?.avatar_url ? (
+                                <img
+                                    src={user.user_metadata.avatar_url}
+                                    alt="Profile"
+                                />
+                            ) : (
+                                (
+                                    user.user_metadata?.full_name ||
+                                    user.user_metadata?.name ||
+                                    user.email ||
+                                    'U'
+                                ).charAt(0).toUpperCase()
+                            )}
+                        </span>
+
+                        <span>
+                            <b>
+                                {user.user_metadata?.full_name ||
+                                    user.user_metadata?.name ||
+                                    user.email?.split('@')[0] ||
+                                    'User'}
+                            </b>
+                            <small>Member</small>
+                        </span>
+
+                        <button
+                            onClick={handleSignOut}
+                            className="fc-button"
+                            style={{ marginLeft: 12 }}
+                        >
+                            Log out
+                        </button>
+                    </div>
+                </header>
+
+                <div className="fc-page">
+                    {page}
+                </div>
+            </main>
+
+            {showVideo && (
+                <div
+                    className="fc-modal-backdrop"
+                    role="presentation"
+                    onClick={() => setShowVideo(false)}
+                >
+                    <section
+                        className="fc-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="video-modal-title"
+                        onClick={event => event.stopPropagation()}
+                    >
+                        <button
+                            className="fc-modal-close"
+                            onClick={() => setShowVideo(false)}
+                            aria-label="Close"
+                        >
+                            ×
+                        </button>
+
+                        <span className="fc-overline">TODAY'S PICK</span>
+
+                        <h2 id="video-modal-title">
+                            {sampleDailyVideo.title}
+                        </h2>
+
+                        <p>{sampleDailyVideo.description}</p>
+
+                        <p className="fc-footnote">
+                            {sampleDailyVideo.creator} · {sampleDailyVideo.duration}
+                        </p>
+
+                        <button
+                            className="fc-button"
+                            onClick={() => setShowVideo(false)}
+                        >
+                            Close
+                        </button>
+                    </section>
+                </div>
+            )}
         </div>
-      </main>
-
-      {showVideo && (
-        <div
-          className="fc-modal-backdrop"
-          role="presentation"
-          onClick={() => setShowVideo(false)}
-        >
-          <section
-            className="fc-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="video-modal-title"
-            onClick={e => e.stopPropagation()}
-          >
-            <button
-              className="fc-modal-close"
-              onClick={() => setShowVideo(false)}
-              aria-label="Close"
-            >
-              ×
-            </button>
-
-            <span className="fc-overline">TODAY'S PICK</span>
-
-            <h2 id="video-modal-title">
-                {sampleDailyVideo.title}
-            </h2>
-
-            <p>
-                {sampleDailyVideo.description}
-            </p>
-
-            <p className="fc-footnote">
-                {sampleDailyVideo.creator} · {sampleDailyVideo.duration}
-            </p>
-
-            <button
-              className="fc-button"
-              onClick={() => setShowVideo(false)}
-            >
-              Close
-            </button>
-          </section>
-        </div>
-      )}
-    </div>
-  );
+    );
 }
