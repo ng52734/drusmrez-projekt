@@ -1,4 +1,9 @@
+
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+/* ========================================
+   THEME
+======================================== */
 
 :root {
     --fc-ink: #292936;
@@ -10,6 +15,10 @@
     --fc-lilac: #eeeafb;
     --fc-shadow: 0 12px 35px rgba(45, 37, 75, .055);
 }
+
+/* ========================================
+   GLOBAL
+======================================== */
 
 #root {
     width: 100%;
@@ -37,6 +46,10 @@ button {
 .fc-app {
     min-height: 100vh;
 }
+
+/* ========================================
+   SIDEBAR AND NAVIGATION
+======================================== */
 
 .fc-sidebar {
     width: 244px;
@@ -159,6 +172,28 @@ button {
     font-weight: 700;
 }
 
+.fc-sidebar-profile .fc-avatar,
+.fc-top-user .fc-avatar {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.fc-sidebar-profile .fc-avatar img,
+.fc-top-user .fc-avatar img,
+.fc-profile-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
 .avatar-lilac {
     background: #eae5f8;
     color: #6b58a6;
@@ -168,6 +203,10 @@ button {
     background: #e4eff8;
     color: #557d9d;
 }
+
+/* ========================================
+   MAIN LAYOUT AND TOPBAR
+======================================== */
 
 .fc-main {
     margin-left: 244px;
@@ -202,6 +241,36 @@ button {
     padding: 10px 48px 56px;
     margin: 0 auto;
 }
+
+/* ========================================
+   BUTTONS
+======================================== */
+
+.fc-button {
+    border: 0;
+    border-radius: 10px;
+    background: var(--fc-purple);
+    color: #fff;
+    padding: 12px 17px;
+    font-weight: 700;
+}
+
+.fc-button:hover {
+    background: var(--fc-purple-dark);
+}
+
+.fc-text-button {
+    border: 0;
+    background: transparent;
+    color: var(--fc-purple-dark);
+    font-weight: 700;
+    font-size: 12px;
+    padding: 7px 0;
+}
+
+/* ========================================
+   HOME PAGE - DAILY VIDEO CARD
+======================================== */
 
 .fc-video-card {
     position: relative;
@@ -329,20 +398,6 @@ button {
     color: #fff;
 }
 
-.fc-button {
-    border: 0;
-    border-radius: 10px;
-    background: var(--fc-purple);
-    color: #fff;
-    padding: 12px 17px;
-    font-weight: 700;
-}
-
-.fc-button:hover {
-    background: var(--fc-purple-dark);
-}
-
-
 .fc-watch-button {
     position: static;
     display: inline-block;
@@ -351,6 +406,9 @@ button {
     z-index: 2;
 }
 
+/* ========================================
+   SECTIONS AND HEADINGS
+======================================== */
 
 .fc-section {
     margin-top: 35px;
@@ -375,20 +433,17 @@ button {
     margin: 4px 0 0;
 }
 
-.fc-text-button {
-    border: 0;
-    background: transparent;
-    color: var(--fc-purple-dark);
-    font-weight: 700;
-    font-size: 12px;
-    padding: 7px 0;
+.fc-narrow {
+    max-width: 690px;
 }
 
-.fc-groups-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 15px;
+.fc-narrow > .fc-section-heading {
+    margin-bottom: 20px;
 }
+
+/* ========================================
+   CARDS AND PANELS
+======================================== */
 
 .fc-group-card,
 .fc-panel {
@@ -397,6 +452,24 @@ button {
     border-radius: 15px;
     padding: 18px;
     box-shadow: var(--fc-shadow);
+}
+
+.fc-panel {
+    padding: 22px;
+}
+
+.fc-panel > .fc-progress {
+    margin: 12px 0 15px;
+}
+
+/* ========================================
+   GROUPS
+======================================== */
+
+.fc-groups-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 15px;
 }
 
 .fc-group-card-head {
@@ -432,6 +505,7 @@ button {
 .fc-group-card h3 {
     font: 700 13px 'Manrope', sans-serif;
     margin: 0;
+    color: #302b3d;
 }
 
 .fc-group-card p {
@@ -447,6 +521,488 @@ button {
 .fc-curator b {
     color: #5f5b6c;
 }
+
+.fc-groups-page {
+    margin-top: 24px;
+}
+
+.fc-group-detail {
+    max-width: 650px;
+}
+
+.fc-group-detail > .fc-group-card-head {
+    margin: 25px 0;
+}
+
+.fc-group-detail > p {
+    color: var(--fc-muted);
+    font-size: 13px;
+    margin: 18px 0;
+}
+
+.fc-group-detail h2,
+.fc-group-detail h3 {
+    color: #302b3d;
+    font-weight: 700;
+}
+
+.fc-group-detail h3 {
+    font: 700 15px 'Manrope';
+    margin-top: 28px;
+}
+
+.fc-group-progress {
+    margin: 18px 0;
+}
+
+.fc-group-progress-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 13px;
+    color: #777184;
+}
+
+.fc-group-progress-label b {
+    color: #302b3d;
+}
+
+.fc-group-members {
+    margin: 28px 0;
+}
+
+.fc-member-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.fc-member-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    background: #f8f7fb;
+    border-radius: 12px;
+    color: #302b3d;
+    font-size: 14px;
+}
+
+.fc-member-avatar {
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #e9e3f5;
+    color: #66518a;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.fc-member-item small {
+    margin-left: auto;
+    color: #817294;
+    font-size: 11px;
+}
+
+.fc-rotation {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.fc-rotation span {
+    padding: 12px;
+    background: #f6f4fa;
+    border-radius: 10px;
+    font-size: 12px;
+}
+
+.fc-rotation small {
+    display: block;
+    color: var(--fc-muted);
+}
+
+/* ========================================
+   CREATE GROUP FORM AND GENERAL FORMS
+======================================== */
+
+.fc-create-group-form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 18px;
+    width: 100%;
+    max-width: 650px;
+    padding: 28px;
+    box-sizing: border-box;
+    margin-bottom: 24px;
+}
+
+.fc-create-group-form h3 {
+    margin: 0 0 4px;
+}
+
+.fc-form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+}
+
+.fc-form-field label {
+    display: block;
+    font-weight: 600;
+    font-size: 14px;
+    color: #353044;
+}
+
+.fc-form-field input,
+.fc-form-field textarea {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 14px;
+    border: 1px solid #dedbe8;
+    border-radius: 10px;
+    background: #fff;
+    color: #302b3d;
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+}
+
+.fc-form-field textarea {
+    resize: vertical;
+    min-height: 100px;
+}
+
+.fc-form-field input:focus,
+.fc-form-field textarea:focus {
+    border-color: #8066bd;
+    box-shadow: 0 0 0 3px rgba(128, 102, 189, 0.12);
+}
+
+.fc-form-field input::placeholder,
+.fc-form-field textarea::placeholder {
+    color: #aaa5b5;
+}
+
+.fc-create-group-form .fc-button {
+    margin-top: 4px;
+}
+
+/* ========================================
+   INVITATIONS
+======================================== */
+
+.fc-invite-section {
+    margin: 24px 0;
+    padding: 20px;
+    border-radius: 12px;
+    background: #f8f6fb;
+}
+
+.fc-invite-section form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    margin-top: 16px;
+}
+
+.fc-invite-section .fc-form-field {
+    width: 100%;
+    max-width: 420px;
+}
+
+.fc-invite-section input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    border: 1px solid #dedbe8;
+    border-radius: 10px;
+    background: white;
+    color: #302b3d;
+}
+
+.fc-invitations-section {
+    margin-bottom: 28px;
+    padding: 24px;
+}
+
+.fc-invitations-section h3 {
+    margin-top: 0;
+    margin-bottom: 16px;
+}
+
+.fc-invitation-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.fc-invitation-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 16px;
+    border: 1px solid #e8e4ef;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.fc-invitation-item h4 {
+    margin: 0 0 6px;
+}
+
+.fc-invitation-item p {
+    margin: 0;
+    color: #898395;
+    font-size: 14px;
+}
+
+.fc-invitation-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* ========================================
+   DAILY VIDEO PAGE
+======================================== */
+
+.fc-daily-video-selector {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 24px;
+}
+
+.fc-daily-video-selector label {
+    font-weight: 600;
+    color: #353044;
+}
+
+.fc-daily-video-selector select {
+    display: block;
+    width: 100%;
+    max-width: 400px;
+    box-sizing: border-box;
+    padding: 12px 14px;
+    border: 1px solid #dedbe8;
+    border-radius: 10px;
+    background-color: #fff;
+    color: #302b3d;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    opacity: 1;
+}
+
+.fc-daily-video-selector select:focus {
+    outline: none;
+    border-color: #8066bd;
+    box-shadow: 0 0 0 3px rgba(128, 102, 189, 0.12);
+}
+
+.fc-daily-video-selector select option {
+    background-color: #fff;
+    color: #302b3d;
+}
+
+.fc-daily-video,
+.fc-video-submit-form {
+    margin-bottom: 24px;
+    padding: 24px;
+}
+
+.fc-daily-video h2 {
+    margin-bottom: 8px;
+    color: #393344;
+    font-weight: 700;
+}
+
+.fc-youtube-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    margin: 20px 0;
+    overflow: hidden;
+    border-radius: 14px;
+    background: #17151c;
+}
+
+.fc-youtube-frame iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+.fc-video-submit-form form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* ========================================
+   VIDEO DISCUSSION AND COMMENTS
+======================================== */
+
+.fc-video-discussion {
+    margin-top: 28px;
+    padding: 26px;
+    background: #fff;
+    border: 1px solid #eeebf2;
+    border-radius: 18px;
+}
+
+.fc-discussion-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+.fc-discussion-heading h2 {
+    margin: 0 0 6px;
+    color: #302b3d;
+    font-size: 19px;
+}
+
+.fc-discussion-heading p {
+    margin: 0;
+    color: #817b8c;
+    font-size: 14px;
+}
+
+.fc-discussion-heading > span {
+    color: #817294;
+    font-size: 13px;
+}
+
+.fc-comment-list {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.fc-comment {
+    display: flex;
+    gap: 12px;
+}
+
+.fc-comment-avatar {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #e9e3f5;
+    color: #66518a;
+    font-weight: 600;
+}
+
+.fc-comment-avatar img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.fc-comment-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.fc-comment-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+.fc-comment-meta b {
+    color: #302b3d;
+    font-size: 14px;
+}
+
+.fc-comment-meta small {
+    color: #a09aa9;
+    font-size: 12px;
+}
+
+.fc-comment-content p {
+    margin: 0;
+    color: #686273;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.fc-comment-form {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    margin-bottom: 26px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid #eeebf2;
+}
+
+.fc-comment-form > .fc-comment-avatar {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+}
+
+.fc-comment-input-area {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+}
+
+.fc-comment-input-area textarea {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 13px;
+    border: 1px solid #e8e4ed;
+    border-radius: 12px;
+    resize: vertical;
+    font: inherit;
+    font-size: 14px;
+    color: #302b3d;
+    background: #faf9fc;
+}
+
+.fc-comment-input-area textarea:focus {
+    outline: none;
+    border-color: #a99ac5;
+}
+
+.fc-comment-input-area button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* ========================================
+   TASKS AND STATISTICS
+======================================== */
 
 .fc-bottom-grid {
     display: grid;
@@ -490,6 +1046,12 @@ button {
     background: white;
     color: white;
     flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    line-height: 1;
+    text-align: center;
 }
 
 .fc-task-check.done {
@@ -500,6 +1062,15 @@ button {
 .task-done {
     color: #9996a2;
     text-decoration: line-through;
+}
+
+.fc-tasks-complete {
+    margin: 18px 0;
+    padding: 14px;
+    background: #edf6ef;
+    color: #39734b;
+    border-radius: 12px;
+    font-size: 14px;
 }
 
 .fc-stats-grid {
@@ -532,35 +1103,9 @@ button {
     margin-top: 13px;
 }
 
-.fc-groups-page {
-    margin-top: 24px;
-}
-
-.fc-note,
-.fc-info-panel {
-    background: #f0edf8;
-    border-radius: 13px;
-    padding: 17px 19px;
-    margin-top: 22px;
-    color: #69617e;
-    font-size: 12px;
-}
-
-.fc-narrow {
-    max-width: 690px;
-}
-
-.fc-narrow > .fc-section-heading {
-    margin-bottom: 20px;
-}
-
-.fc-panel {
-    padding: 22px;
-}
-
-.fc-panel > .fc-progress {
-    margin: 12px 0 15px;
-}
+/* ========================================
+   LEADERBOARD
+======================================== */
 
 .fc-leader-row {
     display: flex;
@@ -594,6 +1139,10 @@ button {
     padding: 14px 10px;
     border-radius: 10px;
 }
+
+/* ========================================
+   REWARDS
+======================================== */
 
 .fc-rewards-grid {
     display: grid;
@@ -630,6 +1179,40 @@ button {
     font-size: 10px;
 }
 
+.fc-reward-points {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin: 20px 0 14px;
+    color: #66518a;
+    font-size: 13px;
+}
+
+.fc-reward-points span {
+    color: #8c8498;
+}
+
+.fc-reward-progress-label {
+    display: block;
+    margin-bottom: 9px;
+    color: #625b70;
+    font-size: 13px;
+}
+
+.fc-reward.locked {
+    opacity: 0.85;
+}
+
+.fc-reward.unlocked .fc-reward-icon {
+    background: #edf6ef;
+    color: #39734b;
+}
+
+/* ========================================
+   PROFILE
+======================================== */
+
 .fc-profile-card {
     text-align: center;
     padding: 35px;
@@ -650,6 +1233,7 @@ button {
 .fc-profile-card h2 {
     font: 700 20px 'Manrope';
     margin: 13px 0 3px;
+    color: #302b3d;
 }
 
 .fc-profile-card > p {
@@ -675,6 +1259,174 @@ button {
     color: var(--fc-ink);
 }
 
+.fc-profile-settings {
+    margin-top: 28px;
+    padding-top: 22px;
+    border-top: 1px solid #eeeaf4;
+    text-align: left;
+}
+
+.fc-profile-settings h3 {
+    margin-bottom: 16px;
+    color: #302b3d;
+    font-size: 16px;
+}
+
+.fc-profile-setting {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid #f1eef5;
+    color: #777;
+    font-size: 14px;
+}
+
+.fc-profile-setting b {
+    color: #302b3d;
+}
+
+.fc-username-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+    text-align: left;
+}
+
+.fc-username-field label {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.fc-username-input {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid #dedbe8;
+    border-radius: 10px;
+    padding: 0 12px;
+    background: #fff;
+}
+
+.fc-username-input span {
+    color: #8066bd;
+    font-weight: 600;
+}
+
+.fc-username-input input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    padding: 12px 0;
+    background: transparent;
+    color: #302b3d;
+    font: inherit;
+}
+
+.fc-username-field small {
+    color: #898395;
+    font-size: 12px;
+}
+
+.fc-profile-settings form {
+    margin-top: 16px;
+}
+
+.fc-success-message {
+    color: #31835b;
+    font-size: 14px;
+    margin-top: 12px;
+}
+
+.fc-profile-username {
+    color: #8066bd;
+    font-weight: 600;
+    font-size: 14px;
+    margin-top: -8px;
+}
+
+/* ========================================
+   LOGIN PAGE
+======================================== */
+
+.fc-login-screen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: #f8f7fb;
+    font-family: inherit;
+}
+
+.fc-login-card {
+    width: 100%;
+    max-width: 420px;
+    padding: 40px;
+    text-align: center;
+    background: #fff;
+    border-radius: 20px;
+    box-shadow: 0 8px 32px rgba(40, 30, 70, 0.08);
+}
+
+.fc-login-logo {
+    width: 54px;
+    height: 54px;
+    margin: 0 auto 20px;
+    border-radius: 16px;
+    background: #e9e3fa;
+    color: #7256ad;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 20px;
+}
+
+.fc-login-card h1 {
+    margin-bottom: 8px;
+    color: #302b3d;
+}
+
+.fc-login-card > p {
+    color: #777;
+    margin-bottom: 28px;
+}
+
+.fc-login-button {
+    width: 100%;
+    padding: 14px 20px;
+    border: none;
+    border-radius: 10px;
+    background: #7861b5;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.fc-login-button:hover {
+    background: #654c9f;
+}
+
+.fc-login-button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.fc-login-error {
+    margin-top: 16px;
+    color: #c0392b;
+    font-size: 14px;
+}
+
+/* ========================================
+   MODALS AND NOTICES
+======================================== */
+
 .fc-modal-backdrop {
     position: fixed;
     inset: 0;
@@ -697,6 +1449,7 @@ button {
 .fc-modal h2 {
     font: 700 22px 'Manrope';
     margin: 10px 0;
+    color: #302b3d;
 }
 
 .fc-modal p {
@@ -715,44 +1468,20 @@ button {
     color: var(--fc-muted);
 }
 
-.fc-group-detail {
-    max-width: 650px;
-}
-
-.fc-group-detail > .fc-group-card-head {
-    margin: 25px 0;
-}
-
-.fc-group-detail > p {
-    color: var(--fc-muted);
-    font-size: 13px;
-    margin: 18px 0;
-}
-
-.fc-group-detail h3 {
-    font: 700 15px 'Manrope';
-    margin-top: 28px;
-}
-
-.fc-rotation {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-}
-
-.fc-rotation span {
-    padding: 12px;
-    background: #f6f4fa;
-    border-radius: 10px;
+.fc-note,
+.fc-info-panel {
+    background: #f0edf8;
+    border-radius: 13px;
+    padding: 17px 19px;
+    margin-top: 22px;
+    color: #69617e;
     font-size: 12px;
 }
 
-.fc-rotation small {
-    display: block;
-    color: var(--fc-muted);
-}
+/* ========================================
+   RESPONSIVE: TABLET
+======================================== */
 
-/* Tablet */
 @media (max-width: 1050px) {
     .fc-sidebar {
         width: 210px;
@@ -786,7 +1515,10 @@ button {
     }
 }
 
-/* Mobile */
+/* ========================================
+   RESPONSIVE: MOBILE
+======================================== */
+
 @media (max-width: 720px) {
     .fc-sidebar {
         position: static;
@@ -846,8 +1578,11 @@ button {
     }
 
     .fc-video-copy {
+        position: relative;
+        z-index: 2;
         width: 100%;
         max-width: none;
+        padding-bottom: 190px;
     }
 
     .fc-video-copy h2 {
@@ -860,30 +1595,17 @@ button {
         width: 100%;
         height: 42%;
         opacity: .9;
+        z-index: 1;
     }
 
     .fc-video-meta {
         max-width: 270px;
     }
 
-
-    .fc-video-copy {
-        position: relative;
-        z-index: 2;
-        width: 100%;
-        max-width: none;
-        padding-bottom: 190px;
-    }
-
-    .fc-video-art {
-        z-index: 1;
-    }
-
     .fc-watch-button {
         position: static;
         margin-top: 18px;
     }
-
 
     .fc-groups-grid,
     .fc-rewards-grid,
@@ -914,448 +1636,363 @@ button {
     .fc-group-detail {
         padding: 18px;
     }
+
+    .fc-create-group-form {
+        padding: 20px;
+    }
+
+    .fc-member-list {
+        grid-template-columns: 1fr;
+    }
+
+    .fc-invitation-item {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .fc-invitation-actions {
+        flex-wrap: wrap;
+    }
+
+    .fc-video-discussion {
+        padding: 20px;
+    }
+
+    .fc-discussion-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .fc-daily-video-selector select {
+        max-width: 100%;
+    }
 }
-   /* LOGIN PAGE */
 
-    .fc-login-screen {
-    min-height: 100vh;
+/* Daily video group watch progress */
+
+.fc-watch-progress {
+    margin-top: 24px;
+}
+
+.fc-watch-progress-heading {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-    background: #f8f7fb;
-    font-family: inherit;
-    }
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+}
 
-    .fc-login-card {
-    width: 100%;
-    max-width: 420px;
-    padding: 40px;
-    text-align: center;
-    background: #fff;
-    border-radius: 20px;
-    box-shadow: 0 8px 32px rgba(40, 30, 70, 0.08);
-    }
+.fc-watch-progress-heading h3 {
+    margin: 0 0 6px;
+}
 
-    .fc-login-logo {
-    width: 54px;
-    height: 54px;
-    margin: 0 auto 20px;
-    border-radius: 16px;
-    background: #e9e3fa;
-    color: #7256ad;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 700;
-    font-size: 20px;
-    }
-
-    .fc-login-card h1 {
-    margin-bottom: 8px;
-    color: #302b3d;
-    }
-
-    .fc-login-card > p {
-    color: #777;
-    margin-bottom: 28px;
-    }
-
-    .fc-login-button {
-    width: 100%;
-    padding: 14px 20px;
-    border: none;
-    border-radius: 10px;
-    background: #7861b5;
-    color: #fff;
-    font-size: 15px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 0.2s ease;
-    }
-
-    .fc-login-button:hover {
-    background: #654c9f;
-    }
-
-    .fc-login-button:disabled {
-    opacity: 0.65;
-    cursor: not-allowed;
-    }
-
-    .fc-login-error {
-    margin-top: 16px;
-    color: #c0392b;
+.fc-watch-progress-heading p {
+    margin: 0;
+    color: #777181;
     font-size: 14px;
-    }
+}
 
-    .fc-sidebar-profile .fc-avatar {
+.fc-watch-progress-count {
+    flex-shrink: 0;
+    padding: 7px 11px;
+    border-radius: 20px;
+    background: #f0edf8;
+    color: #68558d;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.fc-watch-progress-list {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.fc-watch-progress-member {
+    min-width: 0;
+}
+
+.fc-watch-progress-member-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.fc-watch-progress-identity {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.fc-watch-progress-identity strong {
+    color: #302b3d;
+    font-size: 14px;
+}
+
+.fc-watch-progress-avatar {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.fc-watch-progress-avatar-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #eee9f7;
+    color: #68558d;
+    font-weight: 600;
+}
+
+.fc-watch-progress-you {
+    margin-left: 7px;
+    color: #8b8298;
+    font-size: 12px;
+}
+
+.fc-watch-status {
+    color: #817b8a;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.fc-watch-status-completed {
+    color: #47866c;
+    font-weight: 600;
+}
+
+.fc-watch-progress-track {
+    width: 100%;
+    height: 7px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #eeecf2;
+}
+
+.fc-watch-progress-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: #a795cf;
+    transition: width 0.3s ease;
+}
+
+.fc-watch-progress-details {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 6px;
+    color: #898392;
+    font-size: 12px;
+}
+
+.fc-watch-progress-note {
+    margin: 22px 0 0;
+    color: #898392;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+    .fc-watch-progress-heading {
+        flex-direction: column;
+    }
+}
+
+/* Daily video comments */
+
+.fc-comments {
+    margin-top: 24px;
+}
+
+.fc-comments h3 {
+    margin-top: 0;
+    margin-bottom: 6px;
+}
+
+.fc-comments-subtitle {
+    color: #777181;
+    font-size: 14px;
+    margin-bottom: 22px;
+}
+
+.fc-comments-empty,
+.fc-comments-locked {
+    color: #898392;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.fc-comments-list {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    margin-bottom: 24px;
+}
+
+.fc-comment {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.fc-comment-avatar {
     width: 38px;
     height: 38px;
-    min-width: 38px;
-    min-height: 38px;
+    flex-shrink: 0;
     border-radius: 50%;
     overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
-    }
+    background: #eee9f7;
+    color: #68558d;
+    font-weight: 600;
+}
 
-    .fc-sidebar-profile .fc-avatar img {
+.fc-comment-avatar img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    display: block;
-    }
+}
 
-    .fc-profile-avatar img {
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    object-fit: cover;
-    display: block;
-    }
-
-    .fc-profile-card h2 {
-    color: #302b3d;
-    font-weight: 700;
-    }
-
-    .fc-profile-settings {
-        margin-top: 28px;
-        padding-top: 22px;
-        border-top: 1px solid #eeeaf4;
-        text-align: left;
-    }
-
-    .fc-profile-settings h3 {
-        margin-bottom: 16px;
-        color: #302b3d;
-        font-size: 16px;
-    }
-
-    .fc-profile-setting {
-        display: flex;
-        justify-content: space-between;
-        gap: 16px;
-        padding: 12px 0;
-        border-bottom: 1px solid #f1eef5;
-        color: #777;
-        font-size: 14px;
-    }
-
-    .fc-profile-setting b {
-        color: #302b3d;
-    }
-
-    .fc-top-user .fc-avatar {
-        width: 38px;
-        height: 38px;
-        min-width: 38px;
-        min-height: 38px;
-        border-radius: 50%;
-        overflow: hidden;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .fc-top-user .fc-avatar img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        display: block;
-    }
-
-    .fc-modal h2 {
-        color: #302b3d;
-        font-weight: 700;
-    }
-
-    .fc-group-card h3 {
-        color: #302b3d;
-        font-weight: 700;
-    }
-
-    .fc-group-detail h2,
-    .fc-group-detail h3 {
-        color: #302b3d;
-        font-weight: 700;
-    }
-
-    .fc-group-progress {
-        margin: 18px 0;
-    }
-
-    .fc-group-progress-label {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 8px;
-        font-size: 13px;
-        color: #777184;
-    }
-
-    .fc-group-progress-label b {
-        color: #302b3d;
-    }
-
-    .fc-group-members {
-        margin: 28px 0;
-    }
-
-    .fc-member-list {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
-        margin-top: 16px;
-    }
-
-    .fc-member-item {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 12px;
-        background: #f8f7fb;
-        border-radius: 12px;
-        color: #302b3d;
-        font-size: 14px;
-    }
-
-    .fc-member-avatar {
-        width: 34px;
-        height: 34px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 50%;
-        background: #e9e3f5;
-        color: #66518a;
-        font-weight: 600;
-        flex-shrink: 0;
-    }
-
-    .fc-member-item small {
-        margin-left: auto;
-        color: #817294;
-        font-size: 11px;
-    }
-
-    @media (max-width: 600px) {
-        .fc-member-list {
-            grid-template-columns: 1fr;
-        }
-    }
-
-    .fc-video-discussion {
-    margin-top: 28px;
-    padding: 26px;
-    background: #ffffff;
-    border: 1px solid #eeebf2;
-    border-radius: 18px;
-    }
-
-    .fc-discussion-heading {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 16px;
-        margin-bottom: 22px;
-    }
-
-    .fc-discussion-heading h2 {
-        margin: 0 0 6px;
-        color: #302b3d;
-        font-size: 19px;
-    }
-
-    .fc-discussion-heading p {
-        margin: 0;
-        color: #817b8c;
-        font-size: 14px;
-    }
-
-    .fc-discussion-heading > span {
-        color: #817294;
-        font-size: 13px;
-    }
-
-    .fc-comment-list {
-        display: flex;
-        flex-direction: column;
-        gap: 18px;
-    }
-
-    .fc-comment {
-        display: flex;
-        gap: 12px;
-    }
-
-    .fc-comment-avatar {
-        width: 38px;
-        height: 38px;
-        flex-shrink: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 50%;
-        background: #e9e3f5;
-        color: #66518a;
-        font-weight: 600;
-    }
-
-    .fc-comment-content {
-        flex: 1;
-        min-width: 0;
-    }
-
-    .fc-comment-meta {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-bottom: 6px;
-    }
-
-    .fc-comment-meta b {
-        color: #302b3d;
-        font-size: 14px;
-    }
-
-    .fc-comment-meta small {
-        color: #a09aa9;
-        font-size: 12px;
-    }
-
-    .fc-comment-content p {
-        margin: 0;
-        color: #686273;
-        font-size: 14px;
-        line-height: 1.6;
-    }
-
-    @media (max-width: 600px) {
-        .fc-video-discussion {
-            padding: 20px;
-        }
-
-        .fc-discussion-heading {
-            align-items: flex-start;
-            flex-direction: column;
-        }
-    }
-
-    .fc-comment-form {
-        display: flex;
-        gap: 12px;
-        margin-bottom: 26px;
-        padding-bottom: 24px;
-        border-bottom: 1px solid #eeebf2;
-    }
-
-    .fc-comment-input-area {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 10px;
-    }
-
-    .fc-comment-input-area textarea {
-        width: 100%;
-        padding: 13px;
-        border: 1px solid #e8e4ed;
-        border-radius: 12px;
-        resize: vertical;
-        font: inherit;
-        font-size: 14px;
-        color: #302b3d;
-        background: #faf9fc;
-    }
-
-    .fc-comment-input-area textarea:focus {
-        outline: none;
-        border-color: #a99ac5;
-    }
-
-    .fc-comment-input-area button:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-    }
-
-    .fc-comment-avatar img {
-        width: 100%;
-        height: 100%;
-        border-radius: 50%;
-        object-fit: cover;
-    }
-
-    .fc-comment-form {
-    align-items: flex-start;
-    width: 100%;
+.fc-comment-content {
+    flex: 1;
     min-width: 0;
-    }
+}
 
-    .fc-comment-form > .fc-comment-avatar {
-        flex: 0 0 38px;
-        width: 38px;
-        height: 38px;
-    }
+.fc-comment-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 5px;
+}
 
-    .fc-comment-input-area {
-        flex: 1;
-        min-width: 0;
-    }
+.fc-comment-header strong {
+    color: #302b3d;
+    font-size: 14px;
+}
 
-    .fc-comment-input-area textarea {
-        box-sizing: border-box;
-        display: block;
-        min-width: 0;
-    }
+.fc-comment-header span {
+    color: #9892a0;
+    font-size: 11px;
+}
 
-    .fc-tasks-complete {
-        margin: 18px 0;
-        padding: 14px;
-        background: #edf6ef;
-        color: #39734b;
-        border-radius: 12px;
-        font-size: 14px;
-    }
+.fc-comment-content p {
+    margin: 0;
+    color: #514c5b;
+    font-size: 14px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
 
-    .fc-task-check {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 0;
-        line-height: 1;
-        text-align: center;
-    }
+.fc-comment-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 20px;
+}
 
-    .fc-reward-points {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 10px;
-        margin: 20px 0 14px;
-        color: #66518a;
-        font-size: 13px;
-    }
+.fc-comment-form label {
+    color: #302b3d;
+    font-size: 13px;
+    font-weight: 600;
+}
 
-    .fc-reward-points span {
-        color: #8c8498;
-    }
+.fc-comment-form textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 14px;
+    border: 1px solid #dedbe8;
+    border-radius: 10px;
+    background: #fff;
+    color: #302b3d;
+    font: inherit;
+    font-size: 14px;
+    resize: vertical;
+}
 
-    .fc-reward-progress-label {
-        display: block;
-        margin-bottom: 9px;
-        color: #625b70;
-        font-size: 13px;
-    }
+.fc-comment-form textarea:focus {
+    outline: none;
+    border-color: #a795cf;
+    box-shadow: 0 0 0 3px rgba(167, 149, 207, 0.12);
+}
 
-    .fc-reward.locked {
-        opacity: 0.85;
-    }
 
-    .fc-reward.unlocked .fc-reward-icon {
-        background: #edf6ef;
-        color: #39734b;
-    }
+/* Daily video voting */
+.fc-voting {
+    margin-top: 24px;
+}
+
+.fc-voting h3 {
+    margin-top: 0;
+    margin-bottom: 6px;
+}
+
+.fc-voting-subtitle {
+    color: #777181;
+    font-size: 14px;
+    margin-bottom: 20px;
+}
+
+.fc-voting-results {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+.fc-voting-result {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 18px 10px;
+    border-radius: 12px;
+    background: #f7f5fa;
+}
+
+.fc-voting-result strong {
+    color: #68558d;
+    font-size: 26px;
+}
+
+.fc-voting-result span {
+    color: #777181;
+    font-size: 12px;
+    text-align: center;
+}
+
+.fc-voting-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.fc-voting-buttons button {
+    flex: 1;
+    min-width: 140px;
+}
+
+.fc-vote-no {
+    background: #eeeaf4;
+    color: #68558d;
+}
+
+.fc-vote-selected {
+    outline: 2px solid #8c75b7;
+    outline-offset: 2px;
+}
+
+.fc-voting-note {
+    margin-top: 14px;
+    color: #898392;
+    font-size: 12px;
+}
+
+
