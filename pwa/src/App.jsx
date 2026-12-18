@@ -10,18 +10,18 @@ import RewardsPage from './pages/RewardsPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import { useAuth } from './auth/AuthProvider.jsx';
+import NotificationCenter from './components/NotificationCenter.jsx';
 import './styles/focus-club.css';
 
+
 import {
-    profile as sampleProfile,
-    dailyVideo as sampleDailyVideo,
-    tasks as initialTasks
+    dailyVideo as sampleDailyVideo
 } from './data/sampleData.js';
 
 import { supabase } from './lib/supabase.js';
 
 export default function App() {
-    const { user, loading, signInWithGoogle, signOut } = useAuth();
+    const { user, profile,  loading, signInWithGoogle, signOut } = useAuth();
 
     // Groups state
     const [groups, setGroups] = useState([]);
@@ -54,11 +54,251 @@ export default function App() {
         return validPages.includes(page) ? page : 'home';
     });
 
-    const [tasks, setTasks] = useState(initialTasks);
+    const [tasks, setTasks] = useState([]);
     const [selectedGroup, setSelectedGroup] = useState(null);
     const [showVideo, setShowVideo] = useState(false);
+    const [homeVideo, setHomeVideo] = useState(null);
+    const [homeVideoLoading, setHomeVideoLoading] = useState(true);
+    const [homeVideoState, setHomeVideoState] = useState('loading');
+    const [homeVideoGroupId, setHomeVideoGroupId] = useState('');
     const [authError, setAuthError] = useState('');
     const [signingIn, setSigningIn] = useState(false);
+
+    const [memberActionLoading, setMemberActionLoading] = useState('');
+
+    const [points, setPoints] = useState(0);
+    const [pointsRefreshKey, setPointsRefreshKey] = useState(0);
+    const [taskDateKey, setTaskDateKey] = useState(0);
+    const [stats, setStats] = useState({
+    focusedHours: 0,
+    videosWatched: 0,
+    currentStreak: 0
+});
+
+    // Load real weekly statistics from Supabase
+    useEffect(() => {
+        let cancelled = false;
+
+        async function loadStats() {
+            if (!user?.id) {
+                setStats({
+                    focusedHours: 0,
+                    videosWatched: 0,
+                    currentStreak: 0
+                });
+                return;
+            }
+
+            try {
+                const today = new Intl.DateTimeFormat('en-CA', {
+                    timeZone: 'Europe/Zagreb',
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit'
+                }).format(new Date());
+
+                const getDateOffset = (date, offset) => {
+                    const [year, month, day] = date.split('-').map(Number);
+
+                    const result = new Date(
+                        Date.UTC(year, month - 1, day + offset)
+                    );
+
+                    return result.toISOString().slice(0, 10);
+                };
+
+                const weekStart = getDateOffset(today, -6);
+
+                const { data, error } = await supabase
+                    .from('daily_usage')
+                    .select('usage_date, videos_watched, seconds_watched')
+                    .eq('user_id', user.id)
+                    .order('usage_date', { ascending: false });
+
+                if (error) throw error;
+
+                if (cancelled) return;
+
+                const records = data || [];
+
+                const weeklyRecords = records.filter(
+                    item =>
+                        item.usage_date >= weekStart &&
+                        item.usage_date <= today
+                );
+
+                const totalSeconds = weeklyRecords.reduce(
+                    (sum, item) => sum + (item.seconds_watched || 0),
+                    0
+                );
+
+                const totalVideos = weeklyRecords.reduce(
+                    (sum, item) => sum + (item.videos_watched || 0),
+                    0
+                );
+
+                // Calculate consecutive active days
+                const activeDates = new Set(
+                    records
+                        .filter(item => (item.videos_watched || 0) > 0)
+                        .map(item => item.usage_date)
+                );
+
+                let streak = 0;
+
+                let currentDate = activeDates.has(today)
+                    ? today
+                    : getDateOffset(today, -1);
+
+                while (activeDates.has(currentDate)) {
+                    streak++;
+                    currentDate = getDateOffset(currentDate, -1);
+                }
+
+                setStats({
+                    focusedHours: Math.round(totalSeconds / 360) / 10,
+                    videosWatched: totalVideos,
+                    currentStreak: streak
+                });
+
+            } catch (error) {
+                console.error('Statistics loading error:', error);
+            }
+        }
+
+        loadStats();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [user?.id]);
+
+    // Load today's shared tasks and this user's completion status
+    useEffect(() => {
+        let cancelled = false;
+
+        async function loadDailyTasks() {
+            if (!user?.id) {
+                setTasks([]);
+                return;
+            }
+
+            try {
+                // Use the user's local calendar date
+                const today = new Intl.DateTimeFormat('en-CA', {
+                    timeZone: 'Europe/Zagreb',
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit'
+                }).format(new Date());
+
+                const { data: taskData, error: taskError } = await supabase
+                    .from('daily_tasks')
+                    .select('id, title, description, reward_points')
+                    .eq('task_date', today)
+                    .order('created_at', { ascending: true });
+
+                if (taskError) throw taskError;
+
+                const { data: completionData, error: completionError } =
+                    await supabase
+                        .from('user_daily_tasks')
+                        .select('task_id')
+                        .eq('user_id', user.id);
+
+                if (completionError) throw completionError;
+
+                if (cancelled) return;
+
+                const completedIds = new Set(
+                    (completionData || []).map(item => item.task_id)
+                );
+
+                setTasks(
+                    (taskData || []).map(task => ({
+                        id: task.id,
+                        title: task.title,
+                        description: task.description || '',
+                        rewardPoints: task.reward_points,
+                        completed: completedIds.has(task.id)
+                    }))
+                );
+            } catch (error) {
+                console.error('Daily tasks loading error:', error);
+            }
+        }
+
+        loadDailyTasks();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [user?.id, taskDateKey]);
+
+    // Refresh daily tasks at midnight in Croatia
+    useEffect(() => {
+        const getCroatiaDate = () =>
+            new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Europe/Zagreb',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            }).format(new Date());
+
+        let currentDate = getCroatiaDate();
+
+        const interval = setInterval(() => {
+            const newDate = getCroatiaDate();
+
+            if (newDate !== currentDate) {
+                currentDate = newDate;
+                setTaskDateKey(previous => previous + 1);
+            }
+        }, 30000);
+
+        return () => clearInterval(interval);
+    }, []);
+
+        // Load the user's total earned points
+    useEffect(() => {
+        let cancelled = false;
+
+        async function loadPoints() {
+            if (!user?.id) {
+                setPoints(0);
+                return;
+            }
+
+            try {
+                const { data, error } = await supabase
+                    .from('user_daily_tasks')
+                    .select('task_id, daily_tasks(reward_points)')
+                    .eq('user_id', user.id);
+
+                if (error) throw error;
+
+                const total = (data || []).reduce((sum, item) => {
+                    const task = Array.isArray(item.daily_tasks)
+                        ? item.daily_tasks[0]
+                        : item.daily_tasks;
+
+                    return sum + (task?.reward_points || 0);
+                }, 0);
+
+                if (!cancelled) {
+                    setPoints(total);
+                }
+            } catch (error) {
+                console.error('Points loading error:', error);
+            }
+        }
+
+        loadPoints();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [user?.id, pointsRefreshKey, taskDateKey]);
 
     // Load groups
     useEffect(() => {
@@ -155,7 +395,207 @@ export default function App() {
         };
     }, [user, groupsRefreshKey]);
 
+        // Load an unwatched daily video for the homepage
+    useEffect(() => {
+        let cancelled = false;
+
+        async function loadHomeVideo() {
+            if (groupsLoading) return;
+
+            if (!user?.id) {
+                setHomeVideo(null);
+                setHomeVideoState('no-groups');
+                setHomeVideoLoading(false);
+                return;
+            }
+
+            if (groups.length === 0) {
+                setHomeVideo(null);
+                setHomeVideoState('no-groups');
+                setHomeVideoLoading(false);
+                return;
+            }
+
+            setHomeVideoLoading(true);
+            setHomeVideoState('loading');
+
+            try {
+                const today = new Intl.DateTimeFormat('en-CA', {
+                    timeZone: 'Europe/Zagreb',
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit'
+                }).format(new Date());
+
+                const groupIds = groups.map(group => group.id);
+
+                const { data: assignments, error: assignmentError } =
+                    await supabase
+                        .from('daily_video_assignments')
+                        .select(`
+                            id,
+                            group_id,
+                            title,
+                            url,
+                            creator,
+                            thumbnail_url,
+                            duration_sec
+                        `)
+                        .in('group_id', groupIds)
+                        .eq('assigned_date', today);
+
+                if (assignmentError) throw assignmentError;
+
+                if (!assignments || assignments.length === 0) {
+                    if (!cancelled) {
+                        setHomeVideo(null);
+                        setHomeVideoState('no-video');
+                    }
+                    return;
+                }
+
+                const assignmentIds = assignments.map(item => item.id);
+
+                const { data: progressData, error: progressError } =
+                    await supabase
+                        .from('video_watch_progress')
+                        .select('assignment_id, user_id, completed')
+                        .in('assignment_id', assignmentIds);
+
+                if (progressError) throw progressError;
+
+                const progress = progressData || [];
+
+                // Prefer the first group with a video the user hasn't completed.
+                const orderedAssignments = assignments.sort(
+                    (a, b) =>
+                        groupIds.indexOf(a.group_id) -
+                        groupIds.indexOf(b.group_id)
+                );
+
+                const unwatchedAssignment = orderedAssignments.find(
+                    assignment =>
+                        !progress.some(
+                            item =>
+                                item.assignment_id === assignment.id &&
+                                item.user_id === user.id &&
+                                item.completed === true
+                        )
+                );
+
+                if (!unwatchedAssignment) {
+                    if (!cancelled) {
+                        setHomeVideo(null);
+                        setHomeVideoState('all-complete');
+                    }
+                    return;
+                }
+
+                const group = groups.find(
+                    item => item.id === unwatchedAssignment.group_id
+                );
+
+                const assignmentProgress = progress.filter(
+                    item => item.assignment_id === unwatchedAssignment.id
+                );
+
+                const watchedCount = assignmentProgress.filter(
+                    item => item.completed
+                ).length;
+
+                if (!cancelled) {
+                    setHomeVideo({
+                        id: unwatchedAssignment.id,
+                        title: unwatchedAssignment.title,
+                        description: group
+                            ? `Today's video from ${group.name}.`
+                            : 'Your group’s daily video.',
+                        duration: unwatchedAssignment.duration_sec
+                            ? `${Math.floor(unwatchedAssignment.duration_sec / 60)} min`
+                            : 'Duration unavailable',
+                        category: group?.name || 'Your group',
+                        watchedCount,
+                        totalMembers: group?.members || 0,
+                        thumbnailUrl: unwatchedAssignment.thumbnail_url
+                    });
+
+                    setHomeVideoGroupId(unwatchedAssignment.group_id);
+                    setHomeVideoState('ready');
+                }
+            } catch (error) {
+                console.error('Homepage video loading error:', error);
+
+                if (!cancelled) {
+                    setHomeVideo(null);
+                    setHomeVideoState('error');
+                }
+            } finally {
+                if (!cancelled) {
+                    setHomeVideoLoading(false);
+                }
+            }
+        }
+
+        loadHomeVideo();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [user?.id, groups, groupsLoading, taskDateKey]);
+
+    useEffect(() => {
+        if (!selectedGroup) return;
+
+        const updatedGroup = groups.find(
+            group => group.id === selectedGroup.id
+        );
+
+        if (updatedGroup) {
+            setSelectedGroup(updatedGroup);
+        } else if (!groupsLoading) {
+            setSelectedGroup(null);
+        }
+    }, [groups, groupsLoading]);
+
     // Load pending invitations
+
+ 
+    useEffect(() => {
+        if (!user?.id) return;
+
+        const channel = supabase
+            .channel(`group-invitations-${user.id}`)
+            .on(
+                'postgres_changes',
+                {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'group_invitations',
+                    filter: `invited_user_id=eq.${user.id}`,
+                },
+                payload => {
+                    console.log('New invitation received:', payload);
+
+                    setInvitationsRefreshKey(previous => previous + 1);
+                }
+            )
+            .subscribe(status => {
+                console.log('Invitation Realtime status:', status);
+
+                if (status === 'SUBSCRIBED') {
+                    setInvitationsRefreshKey(previous => previous + 1);
+                }
+
+                if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                    console.error('Invitation Realtime connection problem:', status);
+                }
+            });
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
+    }, [user?.id]);
+
 
     useEffect(() => {
         if (!user) {
@@ -199,6 +639,92 @@ export default function App() {
 
         loadInvitations();
     }, [user, invitationsRefreshKey]);
+
+
+    useEffect(() => {
+        if (!user?.id) return;
+
+        const channel = supabase
+            .channel('group-members-live-updates')
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'group_members',
+                },
+                () => {
+                    setGroupsRefreshKey(previous => previous + 1);
+                }
+            )
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'groups',
+                },
+                () => {
+                    setGroupsRefreshKey(previous => previous + 1);
+                }
+            )
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
+    }, [user?.id]);
+
+    async function handleDeleteGroup(groupId) {
+        setMemberActionLoading('delete');
+
+        try {
+            const { error } = await supabase.rpc('delete_group', {
+                p_group_id: groupId,
+            });
+
+            if (error) throw error;
+
+            setSelectedGroup(null);
+            setGroupsRefreshKey(previous => previous + 1);
+
+            return { success: true };
+        } catch (error) {
+            console.error('Error deleting group:', error);
+
+            return {
+                error: error.message || 'Could not delete the group.',
+            };
+        } finally {
+            setMemberActionLoading('');
+        }
+    }
+
+    async function handleUpdateGroupDetails(groupId, name, description) {
+        setMemberActionLoading('edit');
+
+        try {
+            const { error } = await supabase.rpc('update_group_details', {
+                p_group_id: groupId,
+                p_name: name,
+                p_description: description,
+            });
+
+            if (error) throw error;
+
+            setGroupsRefreshKey(previous => previous + 1);
+
+            return { success: true };
+        } catch (error) {
+            console.error('Error updating group details:', error);
+
+            return {
+                error: error.message || 'Could not update group details.',
+            };
+        } finally {
+            setMemberActionLoading('');
+        }
+    }
 
 
     // Send an invitation using a username
@@ -346,16 +872,138 @@ export default function App() {
         }
     }
 
-    // Toggle daily tasks
-    const toggleTask = id => {
+        // Leave a group
+    async function handleLeaveGroup(groupId) {
+        setMemberActionLoading('leave');
+
+        try {
+            const { error } = await supabase.rpc('leave_group', {
+                p_group_id: groupId
+            });
+
+            if (error) throw error;
+
+            setSelectedGroup(null);
+            setGroupsRefreshKey(previous => previous + 1);
+
+            return { success: true };
+        } catch (error) {
+            console.error('Leave group error:', error);
+
+            return {
+                error: error.message || 'Could not leave the group.'
+            };
+        } finally {
+            setMemberActionLoading('');
+        }
+    }
+
+
+    async function handleTransferOwnership(groupId, newOwnerUserId) {
+        setMemberActionLoading(`transfer:${newOwnerUserId}`);
+
+        try {
+            const { error } = await supabase.rpc(
+                'transfer_group_ownership',
+                {
+                    p_group_id: groupId,
+                    p_new_owner_user_id: newOwnerUserId,
+                }
+            );
+
+            if (error) throw error;
+
+            setGroupsRefreshKey(previous => previous + 1);
+
+            return { success: true };
+        } catch (error) {
+            console.error('Error transferring group ownership:', error);
+
+            return {
+                error: error.message || 'Could not transfer group ownership.',
+            };
+        } finally {
+            setMemberActionLoading('');
+        }
+    }
+
+
+    // Remove a member
+    async function handleRemoveGroupMember(groupId, memberUserId) {
+        setMemberActionLoading(memberUserId);
+
+        try {
+            const { error } = await supabase.rpc('remove_group_member', {
+                p_group_id: groupId,
+                p_member_user_id: memberUserId
+            });
+
+            if (error) throw error;
+
+            setGroupsRefreshKey(previous => previous + 1);
+
+            return { success: true };
+        } catch (error) {
+            console.error('Remove member error:', error);
+
+            return {
+                error: error.message || 'Could not remove this member.'
+            };
+        } finally {
+            setMemberActionLoading('');
+        }
+    }
+
+    // Save daily task completion in Supabase
+    async function toggleTask(id) {
+        const task = tasks.find(item => item.id === id);
+
+        if (!task || !user?.id) return;
+
+        const newCompleted = !task.completed;
+
+        // Update the screen immediately
         setTasks(current =>
-            current.map(task =>
-                task.id === id
-                    ? { ...task, completed: !task.completed }
-                    : task
+            current.map(item =>
+                item.id === id
+                    ? { ...item, completed: newCompleted }
+                    : item
             )
         );
-    };
+
+        try {
+            if (newCompleted) {
+                const { error } = await supabase
+                    .from('user_daily_tasks')
+                    .insert({
+                        user_id: user.id,
+                        task_id: id
+                    });
+
+                if (error) throw error;
+            } else {
+                const { error } = await supabase
+                    .from('user_daily_tasks')
+                    .delete()
+                    .eq('user_id', user.id)
+                    .eq('task_id', id);
+
+                if (error) throw error;
+            }
+            setPointsRefreshKey(previous => previous + 1);
+        } catch (error) {
+            console.error('Task update error:', error);
+
+            // Restore the previous state if saving failed
+            setTasks(current =>
+                current.map(item =>
+                    item.id === id
+                        ? { ...item, completed: task.completed }
+                        : item
+                )
+            );
+        }
+    }
 
     // Navigation
     const openGroup = group => {
@@ -368,7 +1016,13 @@ export default function App() {
         setSelectedGroup(null);
         setActivePage(page);
         window.location.hash = page;
+
+        if (page === 'groups') {
+            setInvitationsRefreshKey(previous => previous + 1);
+        }
     };
+
+    
 
     // Google sign-in
     async function handleGoogleSignIn() {
@@ -417,19 +1071,26 @@ export default function App() {
         page = (
             <HomePage
                 displayName={
+                    profile?.display_name ||
                     user.user_metadata?.full_name ||
                     user.user_metadata?.name ||
                     user.email?.split('@')[0] ||
                     'there'
                 }
-                stats={sampleProfile}
-                video={sampleDailyVideo}
+                stats={stats}
+                video={homeVideo}
+                videoState={homeVideoState}
+                videoLoading={homeVideoLoading}
                 groups={groups}
                 tasks={tasks}
                 onToggleTask={toggleTask}
                 onOpenGroup={openGroup}
                 onNavigate={goTo}
-                onWatch={() => setShowVideo(true)}
+                onWatch={() => {
+                    setSelectedGroup(null);
+                    setActivePage('video');
+                    window.location.hash = 'video';
+                }}
             />
         );
     } else if (activePage === 'groups') {
@@ -439,6 +1100,13 @@ export default function App() {
             <p className="fc-login-error">{groupsError}</p>
         ) : (
             <GroupsPage
+                onDeleteGroup={handleDeleteGroup}
+                onUpdateGroupDetails={handleUpdateGroupDetails}
+                onTransferOwnership={handleTransferOwnership}
+                currentUserId={user.id}
+                onLeaveGroup={handleLeaveGroup}
+                onRemoveMember={handleRemoveGroupMember}
+                memberActionLoading={memberActionLoading}
                 groups={groups}
                 selectedGroup={selectedGroup}
                 onOpenGroup={openGroup}
@@ -465,14 +1133,20 @@ export default function App() {
             <DailyVideoPage
                 groups={groups}
                 groupsLoading={groupsLoading}
+                initialGroupId={homeVideoGroupId}
             />
         );
     } else if (activePage === 'tasks') {
         page = <TasksPage tasks={tasks} onToggleTask={toggleTask} />;
     } else if (activePage === 'leaderboard') {
-        page = <LeaderboardPage />;
+        page = (
+            <LeaderboardPage
+                groups={groups}
+                groupsLoading={groupsLoading}
+            />
+        );
     } else if (activePage === 'rewards') {
-        page = <RewardsPage />;
+        page = <RewardsPage points={points} />;
     } else {
         page = <ProfilePage />;
     }
@@ -483,6 +1157,7 @@ export default function App() {
                 activePage={activePage}
                 onNavigate={goTo}
                 displayName={
+                    profile?.display_name ||
                     user.user_metadata?.full_name ||
                     user.user_metadata?.name ||
                     user.email?.split('@')[0] ||
@@ -513,6 +1188,10 @@ export default function App() {
                     </div>
 
                     <div className="fc-top-user">
+                        <NotificationCenter
+                            userId={user.id}
+                            onNavigate={goTo}
+                        />
                         <span className="fc-avatar avatar-lilac">
                             {user.user_metadata?.avatar_url ? (
                                 <img
@@ -531,12 +1210,12 @@ export default function App() {
 
                         <span>
                             <b>
-                                {user.user_metadata?.full_name ||
+                                {   profile?.display_name ||
+                                    user.user_metadata?.full_name ||
                                     user.user_metadata?.name ||
                                     user.email?.split('@')[0] ||
                                     'User'}
                             </b>
-                            <small>Member</small>
                         </span>
 
                         <button

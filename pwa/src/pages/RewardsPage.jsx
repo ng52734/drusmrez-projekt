@@ -2,13 +2,27 @@
 import SectionHeading from '../components/SectionHeading.jsx';
 import { rewards } from '../data/sampleData.js';
 
-export default function RewardsPage() {
+export default function RewardsPage({ points = 0 }) {
     return (
         <>
             <SectionHeading
                 title="Rewards"
                 subtitle="Celebrate consistency, curiosity and shared progress."
             />
+
+            <div className="fc-panel" style={{ marginBottom: 24 }}>
+                <span className="fc-overline">YOUR POINTS BALANCE</span>
+            <h2 style={{
+                margin: '8px 0',
+                color: 'var(--fc-text)',
+                fontWeight: 600
+            }}>
+                {points.toLocaleString()} points
+            </h2>
+                <p className="fc-footnote">
+                    Earn points by completing your daily tasks.
+                </p>
+            </div>
 
             <div className="fc-rewards-grid">
                 {rewards.map(reward => {

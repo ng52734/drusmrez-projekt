@@ -23,6 +23,10 @@ export default function TaskList({
                         {task.title}
                     </span>
 
+                    <small className="fc-task-points">
+                        +{task.rewardPoints || 0} pts
+                    </small>
+
                     <small>
                         {task.completed ? 'Completed' : 'To do'}
                     </small>
