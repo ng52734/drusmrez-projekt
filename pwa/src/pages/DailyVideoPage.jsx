@@ -5,13 +5,12 @@ import SectionHeading from '../components/SectionHeading.jsx';
 import { supabase } from '../lib/supabase.js';
 
 function getTodayDate() {
-    const date = new Date();
-
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-
-    return `${year}-${month}-${day}`;
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Europe/Zagreb',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+    }).format(new Date());
 }
 
 function getYouTubeVideoId(value) {
@@ -59,10 +58,12 @@ function formatWatchTime(seconds) {
 export default function DailyVideoPage({
     groups = [],
     groupsLoading = false,
+    initialGroupId = '',
 }) {
     const { user } = useAuth();
 
-    const [selectedGroupId, setSelectedGroupId] = useState('');
+    const [selectedGroupId, setSelectedGroupId] = useState(initialGroupId);
+    const [groupDropdownOpen, setGroupDropdownOpen] = useState(false);
     const [assignment, setAssignment] = useState(null);
     const [loadingAssignment, setLoadingAssignment] = useState(false);
     const [assignmentError, setAssignmentError] = useState('');
@@ -82,6 +83,7 @@ export default function DailyVideoPage({
     const [submitSuccess, setSubmitSuccess] = useState('');
 
     const [refreshKey, setRefreshKey] = useState(0);
+    const [liveRefreshKey, setLiveRefreshKey] = useState(0);
 
     const [comments, setComments] = useState([]);
     const [loadingComments, setLoadingComments] = useState(false);
@@ -339,7 +341,7 @@ export default function DailyVideoPage({
         return () => {
             cancelled = true;
         };
-    }, [selectedGroupId, assignment?.id, user, refreshKey]);
+    }, [selectedGroupId, assignment?.id, user, refreshKey, liveRefreshKey]);
 
 
     useEffect(() => {
@@ -385,7 +387,17 @@ export default function DailyVideoPage({
         return () => {
             cancelled = true;
         };
-    }, [assignment?.id, selectedGroupId, user]);
+    }, [assignment?.id, selectedGroupId, user, liveRefreshKey]);
+
+    useEffect(() => {
+        if (!assignment?.id) return;
+
+        const interval = setInterval(() => {
+            setLiveRefreshKey(previous => previous + 1);
+        }, 15000);
+
+        return () => clearInterval(interval);
+    }, [assignment?.id]);
 
 
     async function handleVote(vote) {
@@ -609,25 +621,70 @@ export default function DailyVideoPage({
             />
 
             <section className="fc-panel fc-daily-video-selector">
-                <label htmlFor="daily-video-group">
+                <label id="daily-video-group-label">
                     Choose a group
                 </label>
 
-                <select
-                    id="daily-video-group"
-                    value={selectedGroupId}
-                    onChange={event => {
-                        setSelectedGroupId(event.target.value);
-                        setSubmitError('');
-                        setSubmitSuccess('');
-                    }}
-                >
-                    {groups.map(group => (
-                        <option key={group.id} value={group.id}>
-                            {group.name}
-                        </option>
-                    ))}
-                </select>
+                <div className="fc-custom-dropdown">
+                    <button
+                        type="button"
+                        className="fc-custom-dropdown-trigger"
+                        aria-haspopup="listbox"
+                        aria-expanded={groupDropdownOpen}
+                        aria-labelledby="daily-video-group-label"
+                        onClick={() =>
+                            setGroupDropdownOpen(previous => !previous)
+                        }
+                    >
+                        <span>
+                            {selectedGroup?.name || 'Choose a group'}
+                        </span>
+                        <span className="fc-dropdown-arrow">
+                            {groupDropdownOpen ? '▲' : '▼'}
+                        </span>
+                    </button>
+
+                    {groupDropdownOpen && (
+                        <div
+                            className="fc-custom-dropdown-menu"
+                            role="listbox"
+                            aria-label="Choose a group"
+                        >
+                            {groups.map(group => (
+                                <button
+                                    type="button"
+                                    role="option"
+                                    aria-selected={group.id === selectedGroupId}
+                                    className={`fc-custom-dropdown-option ${
+                                        group.id === selectedGroupId
+                                            ? 'fc-custom-dropdown-option-active'
+                                            : ''
+                                    }`}
+                                    key={group.id}
+                                    onClick={() => {
+                                        setSelectedGroupId(group.id);
+                                        setGroupDropdownOpen(false);
+
+                                        setAssignment(null);
+                                        setGroupMembers([]);
+                                        setWatchProgress([]);
+                                        setVotes([]);
+                                        setComments([]);
+
+                                        setSubmitError('');
+                                        setSubmitSuccess('');
+                                        setAssignmentError('');
+                                        setProgressError('');
+                                        setVotesError('');
+                                        setCommentsError('');
+                                    }}
+                                >
+                                    {group.name}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </div>
             </section>
 
             {loadingAssignment ? (

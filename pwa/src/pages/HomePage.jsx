@@ -8,6 +8,8 @@ export default function HomePage({
     displayName = 'there',
     stats,
     video,
+    videoState,
+    videoLoading,
     groups,
     tasks,
     onToggleTask,
@@ -22,7 +24,38 @@ export default function HomePage({
                 subtitle="Here's what's happening in your Focus Club today."
             />
 
-            <DailyVideoCard video={video} onWatch={onWatch} />
+            {videoLoading || videoState === 'loading' ? (
+                <section className="fc-panel">
+                    <p>Finding a video for you...</p>
+                </section>
+            ) : videoState === 'ready' && video ? (
+                <DailyVideoCard video={video} onWatch={onWatch} />
+            ) : videoState === 'no-groups' ? (
+                <section className="fc-panel">
+                    <h3>Find your first group</h3>
+                    <p>Join or create a group to discover daily videos together.</p>
+                    <button
+                        className="fc-button"
+                        onClick={() => onNavigate('groups')}
+                    >
+                        Explore groups →
+                    </button>
+                </section>
+            ) : videoState === 'all-complete' ? (
+                <section className="fc-panel">
+                    <h3>You're all caught up!</h3>
+                    <p>You've completed all today's group videos. Check back tomorrow for new picks.</p>
+                </section>
+            ) : videoState === 'no-video' ? (
+                <section className="fc-panel">
+                    <h3>Waiting for today's pick</h3>
+                    <p>Your group curator hasn't submitted today's video yet.</p>
+                </section>
+            ) : (
+                <section className="fc-panel">
+                    <p>We couldn't load today's video. Please try again later.</p>
+                </section>
+            )}
 
             <section className="fc-section">
                 <SectionHeading

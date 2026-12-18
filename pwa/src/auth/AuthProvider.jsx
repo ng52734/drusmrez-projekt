@@ -83,9 +83,37 @@ export function AuthProvider({ children }) {
     return supabase.auth.signOut();
   }
 
+  async function refreshProfile() {
+    if (!user?.id) {
+        setProfile(null);
+        return null;
+    }
+
+    const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .single();
+
+    if (error) {
+        console.error('Profile refresh error:', error);
+        throw error;
+    }
+
+    setProfile(data);
+    return data;
+}
+
   return (
     <AuthContext.Provider
-      value={{ user, profile, loading, signInWithGoogle, signOut }}
+      value={{
+        user,
+        profile,
+        loading,
+        signInWithGoogle,
+        signOut,
+        refreshProfile
+    }}
     >
       {children}
     </AuthContext.Provider>

@@ -12,21 +12,22 @@ export default function DailyVideoCard({ video, onWatch }) {
                 <div className="fc-video-meta">
                     <span>◷ &nbsp;{video.duration}</span>
                     <span>{video.category}</span>
-                <b>
-                    {video.watchedCount} of {video.totalMembers} members watched
-                </b>
 
-                <div className="fc-progress">
-                    <span
-                        style={{
-                            width: `${
-                                video.totalMembers > 0
-                                    ? (video.watchedCount / video.totalMembers) * 100
-                                    : 0
-                            }%`
-                        }}
-                    />
-                </div>
+                    <b>
+                        {video.watchedCount} of {video.totalMembers} members watched
+                    </b>
+
+                    <div className="fc-progress">
+                        <span
+                            style={{
+                                width: `${
+                                    video.totalMembers > 0
+                                        ? (video.watchedCount / video.totalMembers) * 100
+                                        : 0
+                                }%`
+                            }}
+                        />
+                    </div>
                 </div>
 
                 <button
@@ -38,21 +39,25 @@ export default function DailyVideoCard({ video, onWatch }) {
             </div>
 
             <div className="fc-video-art">
-                <div className="fc-art-orbit orbit-one" />
-                <div className="fc-art-orbit orbit-two" />
-                <div className="fc-art-sun" />
+                {video.thumbnailUrl ? (
+                    <img
+                        className="fc-video-thumbnail"
+                        src={video.thumbnailUrl}
+                        alt={`${video.title} thumbnail`}
+                    />
+                ) : (
+                    <div className="fc-video-thumbnail-placeholder">
+                        No thumbnail available
+                    </div>
+                )}
 
                 <button
                     className="fc-play-button"
                     onClick={onWatch}
-                    aria-label="Preview today's video"
+                    aria-label="Watch today's video"
                 >
                     ▶
                 </button>
-
-                <span className="fc-art-caption">
-                    SLOW DOWN · TUNE IN
-                </span>
             </div>
         </section>
     );
