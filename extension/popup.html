@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="hr">
+
+<head>
+    <meta charset="utf-8" />
+    <style>
+        body {
+            width: 280px;
+            margin: 0;
+            padding: 14px;
+            font-family: system-ui, sans-serif;
+            background: #0f131a;
+            color: #f1f5f9;
+        }
+
+        h1 {
+            font-size: 15px;
+            margin: 0 0 10px;
+        }
+
+        .row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            margin-bottom: 6px;
+            color: #cbd5e1;
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            color: #94a3b8;
+            margin-top: 10px;
+        }
+
+        input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 6px 8px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+            background: #1e293b;
+            color: #fff;
+            margin-top: 4px;
+        }
+
+        button {
+            width: 100%;
+            margin-top: 10px;
+            padding: 8px;
+            border-radius: 8px;
+            border: 0;
+            background: #6366f1;
+            color: #fff;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        #status {
+            font-size: 12px;
+            color: #a5b4fc;
+            margin-top: 8px;
+            min-height: 16px;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>ScrollGuard</h1>
+    <div class="row"><span>Videa danas:</span><strong id="videos">0 / 30</strong></div>
+    <div class="row"><span>Vrijeme danas:</span><strong id="time">0 / 25 min</strong></div>
+    <div class="row"><span>Pokušaji nakon blokade:</span><strong id="blocked">0</strong></div>
+
+    <label for="videoLimit">Dnevni limit videa</label>
+    <input id="videoLimit" type="number" min="1" max="500" />
+
+    <label for="minuteLimit">Dnevni limit (minute)</label>
+    <input id="minuteLimit" type="number" min="1" max="600" />
+
+    <button id="saveBtn" type="button">Spremi limite</button>
+    <button id="syncBtn" type="button" style="background:#334155;">Sinkroniziraj metrike</button>
+    <div id="status"></div>
+    <script src="popup.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,40 @@
+{
+    "manifest_version": 3,
+    "name": "ScrollGuard — Shorts & Reels Guard",
+    "version": "0.1.0",
+    "description": "Prati Shorts i Reels, ograničava brzinu scrollanja i blokira sadržaj nakon dnevnog limita.",
+    "permissions": [
+        "storage",
+        "alarms",
+        "tabs"
+    ],
+    "host_permissions": [
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*",
+        "https://www.instagram.com/*"
+    ],
+    "background": {
+        "service_worker": "background.js"
+    },
+    "content_scripts": [
+        {
+            "matches": [
+                "https://www.youtube.com/shorts/*",
+                "https://m.youtube.com/shorts/*",
+                "https://www.instagram.com/reels/*",
+                "https://www.instagram.com/reel/*"
+            ],
+            "js": [
+                "content.js"
+            ],
+            "css": [
+                "overlay.css"
+            ],
+            "run_at": "document_idle"
+        }
+    ],
+    "action": {
+        "default_popup": "popup.html",
+        "default_title": "ScrollGuard"
+    }
+}
