@@ -59,13 +59,18 @@
                 ? `Pogledano: ${stats.videosWatched}/${config.dailyVideoLimit} videa · ${watchedMin}/${config.dailyMinutesLimit} min.`
                 : `Prebrzo mijenjanje videa ili ciklički cooldown. Nastavak za ${remainingSeconds}s.`;
 
+        const dashboardUrl = config.pwaUrl || "#";
+        const dashboardHref = dashboardUrl === "#"
+            ? dashboardUrl
+            : `${dashboardUrl}${dashboardUrl.includes("?") ? "&" : "?"}extension_id=${encodeURIComponent(chrome.runtime.id)}`;
+
         el.innerHTML = `
       <div class="sg-card" role="dialog" aria-modal="true">
         <div class="sg-badge">ScrollGuard</div>
         <h2>${title}</h2>
         <p>${subtitle}</p>
         <div class="sg-actions">
-          <a class="sg-btn sg-primary" href="${config.pwaUrl || "#"}" target="_blank" rel="noopener noreferrer">
+          <a class="sg-btn sg-primary" href="${dashboardHref}" target="_blank" rel="noopener noreferrer">
             Otvori dashboard (PWA)
           </a>
           <button class="sg-btn sg-secondary" id="sg-attempt-btn" type="button">

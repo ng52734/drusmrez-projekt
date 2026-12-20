@@ -96,7 +96,7 @@ export default function App() {
         });
     }, [user?.id]);
 
-    // Load the extension's weekly statistics from Supabase
+    // Load real weekly statistics from Supabase
     useEffect(() => {
         let cancelled = false;
 
@@ -131,11 +131,10 @@ export default function App() {
                 const weekStart = getDateOffset(today, -6);
 
                 const { data, error } = await supabase
-                    .from('metric_events')
-                    .select('event_type, seconds_watched, client_timestamp')
+                    .from('daily_usage')
+                    .select('usage_date, videos_watched, seconds_watched')
                     .eq('user_id', user.id)
-                    .gte('client_timestamp', `${weekStart}T00:00:00.000Z`)
-                    .order('client_timestamp', { ascending: false });
+                    .order('usage_date', { ascending: false });
 
                 if (error) throw error;
 
@@ -143,23 +142,27 @@ export default function App() {
 
                 const records = data || [];
 
-                const totalSeconds = records.reduce(
-                    (sum, item) => sum + (item.event_type === 'watch_tick'
-                        ? (item.seconds_watched || 0)
-                        : 0),
+                const weeklyRecords = records.filter(
+                    item =>
+                        item.usage_date >= weekStart &&
+                        item.usage_date <= today
+                );
+
+                const totalSeconds = weeklyRecords.reduce(
+                    (sum, item) => sum + (item.seconds_watched || 0),
                     0
                 );
 
-                const totalVideos = records.reduce(
-                    (sum, item) => sum + (item.event_type === 'video_view' ? 1 : 0),
+                const totalVideos = weeklyRecords.reduce(
+                    (sum, item) => sum + (item.videos_watched || 0),
                     0
                 );
 
                 // Calculate consecutive active days
                 const activeDates = new Set(
                     records
-                        .filter(item => item.event_type === 'video_view')
-                        .map(item => item.client_timestamp.slice(0, 10))
+                        .filter(item => (item.videos_watched || 0) > 0)
+                        .map(item => item.usage_date)
                 );
 
                 let streak = 0;

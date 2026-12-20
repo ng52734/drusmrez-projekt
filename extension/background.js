@@ -74,7 +74,14 @@ async function syncToBackend() {
   }
 
   try {
-    const res = await fetch(`${config.supabaseUrl}/rest/v1/metric_events`, {
+    const usage = pendingEvents.reduce((totals, event) => {
+      if (event.event_type === "video_view") totals.videos += 1;
+      if (event.event_type === "watch_tick") totals.seconds += Number(event.seconds_watched || 0);
+      if (event.event_type === "post_block_attempt" && event.bypass_attempt) totals.bypasses += 1;
+      return totals;
+    }, { videos: 0, seconds: 0, bypasses: 0 });
+
+    const res = await fetch(`${config.supabaseUrl}/rest/v1/rpc/increment_usage`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -82,7 +89,11 @@ async function syncToBackend() {
         "Authorization": `Bearer ${config.accessToken}`,
         "Prefer": "return=minimal"
       },
-      body: JSON.stringify(pendingEvents)
+      body: JSON.stringify({
+        add_videos: usage.videos,
+        add_seconds: usage.seconds,
+        add_bypass: usage.bypasses
+      })
     });
 
     if (!res.ok) {
@@ -110,6 +121,32 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     await getState(); // automatski resetira ako je novi dan
     await syncToBackend();
   }
+});
+
+chrome.runtime.onMessageExternal.addListener((message, _sender, sendResponse) => {
+  if (message?.type !== "CONNECT_SESSION") return false;
+
+  const accessToken = message.accessToken;
+  if (typeof accessToken !== "string" || !accessToken.trim()) {
+    sendResponse({ ok: false, reason: "missing_access_token" });
+    return false;
+  }
+
+  chrome.storage.local.get("config").then(({ config }) =>
+    chrome.storage.local.set({
+      config: {
+        ...DEFAULT_CONFIG,
+        ...(config || {}),
+        accessToken
+      }
+    })
+  ).then(() => {
+    sendResponse({ ok: true });
+  }).catch(() => {
+    sendResponse({ ok: false, reason: "storage_error" });
+  });
+
+  return true;
 });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -212,7 +249,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       await chrome.storage.local.set({ stats: nextStats });
       await enqueueEvent({
         event_type: isBlockedByDailyLimit ? "post_block_attempt" : "cooldown_attempt",
-        platform: message.platform || "unknown"
+        platform: message.platform || "unknown",
+        bypass_attempt: Boolean(message.isBypass)
       });
 
       sendResponse({ stats: nextStats });
