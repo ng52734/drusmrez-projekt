@@ -19,6 +19,8 @@ import {
 } from './data/sampleData.js';
 
 import { supabase } from './lib/supabase.js';
+import { zagrebDate } from './lib/homeMetrics.js';
+import { useGroupVideos, useWeeklyStats } from './lib/useHomeMetrics.js';
 
 export default function App() {
     const { user, profile,  loading, signInWithGoogle, signOut } = useAuth();
@@ -57,9 +59,6 @@ export default function App() {
     const [tasks, setTasks] = useState([]);
     const [selectedGroup, setSelectedGroup] = useState(null);
     const [showVideo, setShowVideo] = useState(false);
-    const [homeVideo, setHomeVideo] = useState(null);
-    const [homeVideoLoading, setHomeVideoLoading] = useState(true);
-    const [homeVideoState, setHomeVideoState] = useState('loading');
     const [homeVideoGroupId, setHomeVideoGroupId] = useState('');
     const [authError, setAuthError] = useState('');
     const [signingIn, setSigningIn] = useState(false);
@@ -69,11 +68,12 @@ export default function App() {
     const [points, setPoints] = useState(0);
     const [pointsRefreshKey, setPointsRefreshKey] = useState(0);
     const [taskDateKey, setTaskDateKey] = useState(0);
-    const [stats, setStats] = useState({
-    focusedHours: 0,
-    videosWatched: 0,
-    currentStreak: 0
-});
+    const today = zagrebDate();
+    const showCards = activePage === 'home' || (activePage === 'groups' && !selectedGroup);
+    const overview = useGroupVideos(
+        groups, showCards && !groupsLoading ? user?.id : null, today
+    );
+    const stats = useWeeklyStats(activePage === 'home' ? user?.id : null, today);
 
     // Share the logged-in Supabase session with the extension when requested.
     useEffect(() => {
@@ -96,103 +96,6 @@ export default function App() {
         });
     }, [user?.id]);
 
-    // Load real weekly statistics from Supabase
-    useEffect(() => {
-        let cancelled = false;
-
-        async function loadStats() {
-            if (!user?.id) {
-                setStats({
-                    focusedHours: 0,
-                    videosWatched: 0,
-                    currentStreak: 0
-                });
-                return;
-            }
-
-            try {
-                const today = new Intl.DateTimeFormat('en-CA', {
-                    timeZone: 'Europe/Zagreb',
-                    year: 'numeric',
-                    month: '2-digit',
-                    day: '2-digit'
-                }).format(new Date());
-
-                const getDateOffset = (date, offset) => {
-                    const [year, month, day] = date.split('-').map(Number);
-
-                    const result = new Date(
-                        Date.UTC(year, month - 1, day + offset)
-                    );
-
-                    return result.toISOString().slice(0, 10);
-                };
-
-                const weekStart = getDateOffset(today, -6);
-
-                const { data, error } = await supabase
-                    .from('daily_usage')
-                    .select('usage_date, videos_watched, seconds_watched')
-                    .eq('user_id', user.id)
-                    .order('usage_date', { ascending: false });
-
-                if (error) throw error;
-
-                if (cancelled) return;
-
-                const records = data || [];
-
-                const weeklyRecords = records.filter(
-                    item =>
-                        item.usage_date >= weekStart &&
-                        item.usage_date <= today
-                );
-
-                const totalSeconds = weeklyRecords.reduce(
-                    (sum, item) => sum + (item.seconds_watched || 0),
-                    0
-                );
-
-                const totalVideos = weeklyRecords.reduce(
-                    (sum, item) => sum + (item.videos_watched || 0),
-                    0
-                );
-
-                // Calculate consecutive active days
-                const activeDates = new Set(
-                    records
-                        .filter(item => (item.videos_watched || 0) > 0)
-                        .map(item => item.usage_date)
-                );
-
-                let streak = 0;
-
-                let currentDate = activeDates.has(today)
-                    ? today
-                    : getDateOffset(today, -1);
-
-                while (activeDates.has(currentDate)) {
-                    streak++;
-                    currentDate = getDateOffset(currentDate, -1);
-                }
-
-                setStats({
-                    focusedHours: Math.round(totalSeconds / 360) / 10,
-                    videosWatched: totalVideos,
-                    currentStreak: streak
-                });
-
-            } catch (error) {
-                console.error('Statistics loading error:', error);
-            }
-        }
-
-        loadStats();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [user?.id]);
 
     // Load today's shared tasks and this user's completion status
     useEffect(() => {
@@ -256,7 +159,7 @@ export default function App() {
         };
     }, [user?.id, taskDateKey]);
 
-    // Refresh daily tasks at midnight in Croatia
+    // Refresh daily tasks, videos and group curators at midnight in Croatia
     useEffect(() => {
         const getCroatiaDate = () =>
             new Intl.DateTimeFormat('en-CA', {
@@ -387,7 +290,6 @@ export default function App() {
                             color: ['lavender', 'blue', 'green'][index % 3],
                             tone: ['lavender', 'blue', 'green'][index % 3],
                             initial: group.name.charAt(0).toUpperCase(),
-                            progress: 0,
                             memberList
                         };
                     })
@@ -414,156 +316,8 @@ export default function App() {
         return () => {
             cancelled = true;
         };
-    }, [user?.id, groupsRefreshKey]);
+    }, [user?.id, groupsRefreshKey, taskDateKey]);
 
-        // Load an unwatched daily video for the homepage
-    useEffect(() => {
-        let cancelled = false;
-
-        async function loadHomeVideo() {
-            if (groupsLoading || activePage !== 'home') return;
-
-            if (!user?.id) {
-                setHomeVideo(null);
-                setHomeVideoState('no-groups');
-                setHomeVideoLoading(false);
-                return;
-            }
-
-            if (groups.length === 0) {
-                setHomeVideo(null);
-                setHomeVideoState('no-groups');
-                setHomeVideoLoading(false);
-                return;
-            }
-
-            setHomeVideoLoading(true);
-            setHomeVideoState('loading');
-
-            try {
-                const today = new Intl.DateTimeFormat('en-CA', {
-                    timeZone: 'Europe/Zagreb',
-                    year: 'numeric',
-                    month: '2-digit',
-                    day: '2-digit'
-                }).format(new Date());
-
-                const groupIds = groups.map(group => group.id);
-
-                const { data: assignments, error: assignmentError } =
-                    await supabase
-                        .from('daily_video_assignments')
-                        .select(`
-                            id,
-                            group_id,
-                            title,
-                            url,
-                            creator,
-                            thumbnail_url,
-                            duration_sec
-                        `)
-                        .in('group_id', groupIds)
-                        .eq('status', 'active')
-                        .eq('assigned_date', today);
-
-                if (assignmentError) throw assignmentError;
-
-                if (!assignments || assignments.length === 0) {
-                    if (!cancelled) {
-                        setHomeVideo(null);
-                        setHomeVideoState('no-video');
-                    }
-                    return;
-                }
-
-                const assignmentIds = assignments.map(item => item.id);
-
-                const { data: progressData, error: progressError } =
-                    await supabase
-                        .from('video_watch_progress')
-                        .select('assignment_id, user_id, completed')
-                        .in('assignment_id', assignmentIds);
-
-                if (progressError) throw progressError;
-
-                const progress = progressData || [];
-
-                // Prefer the first group with a video the user hasn't completed.
-                const orderedAssignments = assignments.sort(
-                    (a, b) =>
-                        groupIds.indexOf(a.group_id) -
-                        groupIds.indexOf(b.group_id)
-                );
-
-                const unwatchedAssignment = orderedAssignments.find(
-                    assignment =>
-                        !progress.some(
-                            item =>
-                                item.assignment_id === assignment.id &&
-                                item.user_id === user.id &&
-                                item.completed === true
-                        )
-                );
-
-                if (!unwatchedAssignment) {
-                    if (!cancelled) {
-                        setHomeVideo(null);
-                        setHomeVideoState('all-complete');
-                    }
-                    return;
-                }
-
-                const group = groups.find(
-                    item => item.id === unwatchedAssignment.group_id
-                );
-
-                const assignmentProgress = progress.filter(
-                    item => item.assignment_id === unwatchedAssignment.id
-                );
-
-                const watchedCount = assignmentProgress.filter(
-                    item => item.completed
-                ).length;
-
-                if (!cancelled) {
-                    setHomeVideo({
-                        id: unwatchedAssignment.id,
-                        title: unwatchedAssignment.title,
-                        description: group
-                            ? `Today's video from ${group.name}.`
-                            : 'Your group’s daily video.',
-                        duration: unwatchedAssignment.duration_sec
-                            ? `${Math.floor(unwatchedAssignment.duration_sec / 60)} min`
-                            : 'Duration unavailable',
-                        category: group?.name || 'Your group',
-                        watchedCount,
-                        totalMembers: group?.members || 0,
-                        thumbnailUrl: unwatchedAssignment.thumbnail_url
-                    });
-
-                    setHomeVideoGroupId(unwatchedAssignment.group_id);
-                    setHomeVideoState('ready');
-                }
-            } catch (error) {
-                console.error('Homepage video loading error:', error);
-
-                if (!cancelled) {
-                    setHomeVideo(null);
-                    setHomeVideoState('error');
-                }
-            } finally {
-                if (!cancelled) {
-                    setHomeVideoLoading(false);
-                }
-            }
-        }
-
-        loadHomeVideo();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [user?.id, groups, groupsLoading, taskDateKey, activePage]);
 
     useEffect(() => {
         if (!selectedGroup) return;
@@ -1100,15 +854,15 @@ export default function App() {
                     'there'
                 }
                 stats={stats}
-                video={homeVideo}
-                videoState={homeVideoState}
-                videoLoading={homeVideoLoading}
-                groups={groups}
+                video={overview.video}
+                videoState={groupsError ? 'error' : overview.state}
+                groups={overview.cards}
                 tasks={tasks}
                 onToggleTask={toggleTask}
                 onOpenGroup={openGroup}
                 onNavigate={goTo}
                 onWatch={() => {
+                    setHomeVideoGroupId(overview.video.groupId);
                     setSelectedGroup(null);
                     setActivePage('video');
                     window.location.hash = 'video';
@@ -1129,7 +883,7 @@ export default function App() {
                 onLeaveGroup={handleLeaveGroup}
                 onRemoveMember={handleRemoveGroupMember}
                 memberActionLoading={memberActionLoading}
-                groups={groups}
+                groups={overview.cards}
                 selectedGroup={selectedGroup}
                 onOpenGroup={openGroup}
                 onBack={() => setSelectedGroup(null)}

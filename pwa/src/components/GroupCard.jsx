@@ -17,18 +17,21 @@ export default function GroupCard({ group, onOpen }) {
             </p>
 
             <div className="fc-group-progress">
-                <div className="fc-group-progress-label">
-                    <span>Today's video progress</span>
-                    <b>{group.progress}%</b>
-                </div>
-
-                <div className="fc-progress">
-                    <span
-                        style={{
-                            width: `${group.progress}%`
-                        }}
-                    />
-                </div>
+                {group.today ? (
+                    <>
+                        <div className="fc-group-progress-label">
+                            <span>Today's video progress</span>
+                            <b>{group.today.percent}%</b>
+                        </div>
+                        <div className="fc-progress">
+                            <span style={{ width: `${group.today.percent}%` }} />
+                        </div>
+                        <p>{group.today.watchedCount} of {group.today.totalMembers} members finished</p>
+                    </>
+                ) : (
+                    <p>{group.progressError ? 'Progress unavailable' :
+                        group.today === null ? 'No video assigned today' : 'Loading progress...'}</p>
+                )}
             </div>
 
             <button
