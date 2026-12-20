@@ -326,7 +326,7 @@ export default function App() {
         let cancelled = false;
 
         async function loadGroups() {
-            if (!user) {
+            if (!user?.id) {
                 setGroups([]);
                 setGroupsLoading(false);
                 return;
@@ -414,14 +414,14 @@ export default function App() {
         return () => {
             cancelled = true;
         };
-    }, [user, groupsRefreshKey]);
+    }, [user?.id, groupsRefreshKey]);
 
         // Load an unwatched daily video for the homepage
     useEffect(() => {
         let cancelled = false;
 
         async function loadHomeVideo() {
-            if (groupsLoading) return;
+            if (groupsLoading || activePage !== 'home') return;
 
             if (!user?.id) {
                 setHomeVideo(null);
@@ -463,6 +463,7 @@ export default function App() {
                             duration_sec
                         `)
                         .in('group_id', groupIds)
+                        .eq('status', 'active')
                         .eq('assigned_date', today);
 
                 if (assignmentError) throw assignmentError;
@@ -562,7 +563,7 @@ export default function App() {
         return () => {
             cancelled = true;
         };
-    }, [user?.id, groups, groupsLoading, taskDateKey]);
+    }, [user?.id, groups, groupsLoading, taskDateKey, activePage]);
 
     useEffect(() => {
         if (!selectedGroup) return;
@@ -1152,6 +1153,7 @@ export default function App() {
     } else if (activePage === 'video') {
         page = (
             <DailyVideoPage
+                key={taskDateKey}
                 groups={groups}
                 groupsLoading={groupsLoading}
                 initialGroupId={homeVideoGroupId}

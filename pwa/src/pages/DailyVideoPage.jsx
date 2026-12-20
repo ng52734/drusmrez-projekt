@@ -1,8 +1,10 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider.jsx';
+import DailyVideoPlayer from '../components/DailyVideoPlayer.jsx';
 import SectionHeading from '../components/SectionHeading.jsx';
 import { supabase } from '../lib/supabase.js';
+import { mergeProgress } from '../lib/videoProgress.js';
 
 function getTodayDate() {
     return new Intl.DateTimeFormat('en-CA', {
@@ -62,7 +64,9 @@ export default function DailyVideoPage({
 }) {
     const { user } = useAuth();
 
-    const [selectedGroupId, setSelectedGroupId] = useState(initialGroupId);
+    const [requestedGroupId, setSelectedGroupId] = useState(initialGroupId);
+    const selectedGroup = groups.find(group => group.id === requestedGroupId) ?? groups[0];
+    const selectedGroupId = selectedGroup?.id;
     const [groupDropdownOpen, setGroupDropdownOpen] = useState(false);
     const [assignment, setAssignment] = useState(null);
     const [loadingAssignment, setLoadingAssignment] = useState(false);
@@ -70,6 +74,10 @@ export default function DailyVideoPage({
 
     const [groupMembers, setGroupMembers] = useState([]);
     const [watchProgress, setWatchProgress] = useState([]);
+    const myProgress = watchProgress.find(row =>
+        row.assignment_id === assignment?.id && row.user_id === user?.id
+    );
+    const canParticipate = myProgress?.completed === true;
     const [loadingProgress, setLoadingProgress] = useState(false);
     const [progressError, setProgressError] = useState('');
 
@@ -192,29 +200,10 @@ export default function DailyVideoPage({
 
 
     useEffect(() => {
-        if (groups.length === 0) {
-            setSelectedGroupId('');
-            return;
-        }
-
-        const groupStillExists = groups.some(
-            group => group.id === selectedGroupId
-        );
-
-        if (!groupStillExists) {
-            setSelectedGroupId(groups[0].id);
-        }
-    }, [groups, selectedGroupId]);
-
-    const selectedGroup = groups.find(
-        group => group.id === selectedGroupId
-    );
-
-    useEffect(() => {
         let cancelled = false;
 
         async function loadAssignment() {
-            if (!selectedGroupId || !user) {
+            if (!selectedGroupId || !user?.id) {
                 setAssignment(null);
                 setGroupMembers([]);
                 setWatchProgress([]);
@@ -235,6 +224,7 @@ export default function DailyVideoPage({
                         group_id,
                         curator_id,
                         assigned_date,
+                        status,
                         youtube_video_id,
                         title,
                         url,
@@ -244,6 +234,7 @@ export default function DailyVideoPage({
                     `)
                     .eq('group_id', selectedGroupId)
                     .eq('assigned_date', getTodayDate())
+                    .neq('status', 'cancelled')
                     .maybeSingle();
 
                 if (error) throw error;
@@ -271,7 +262,7 @@ export default function DailyVideoPage({
         return () => {
             cancelled = true;
         };
-    }, [selectedGroupId, user, refreshKey]);
+    }, [selectedGroupId, user?.id, refreshKey]);
 
     useEffect(() => {
         let cancelled = false;
@@ -319,7 +310,10 @@ export default function DailyVideoPage({
 
                 if (!cancelled) {
                     setGroupMembers(membersResult.data || []);
-                    setWatchProgress(progressResult.data || []);
+                    setWatchProgress(previous => mergeProgress(
+                        progressResult.data || [],
+                        previous.find(row => row.assignment_id === assignment.id && row.user_id === user.id)
+                    ));
                 }
             } catch (error) {
                 console.error('Watch progress loading error:', error);
@@ -401,7 +395,7 @@ export default function DailyVideoPage({
 
 
     async function handleVote(vote) {
-        if (!assignment?.id || submittingVote) return;
+        if (!assignment?.id || !canParticipate || submittingVote) return;
 
         setSubmittingVote(true);
         setVotesError('');
@@ -472,11 +466,7 @@ export default function DailyVideoPage({
             return;
         }
 
-        const myProgress = watchProgress.find(
-            progress => progress.user_id === user?.id
-        );
-
-        if (!myProgress?.completed) {
+        if (!canParticipate) {
             setCommentsError(
                 'You need to complete the daily video before commenting.'
             );
@@ -662,8 +652,11 @@ export default function DailyVideoPage({
                                     }`}
                                     key={group.id}
                                     onClick={() => {
-                                        setSelectedGroupId(group.id);
                                         setGroupDropdownOpen(false);
+                                        if (group.id === selectedGroupId) return;
+                                        setSelectedGroupId(group.id);
+                                        setVoteSuccess('');
+                                        setCommentSuccess('');
 
                                         setAssignment(null);
                                         setGroupMembers([]);
@@ -715,14 +708,19 @@ export default function DailyVideoPage({
                         </p>
                     )}
 
-                    <div className="fc-youtube-frame">
-                        <iframe
-                            src={`https://www.youtube-nocookie.com/embed/${assignment.youtube_video_id}`}
-                            title={assignment.title}
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                            allowFullScreen
-                        />
-                    </div>
+                    <DailyVideoPlayer
+                        key={`${assignment.id}-${user?.id}`}
+                        assignment={assignment}
+                        userId={user?.id}
+                        progress={myProgress}
+                        onProgress={row => setWatchProgress(previous => mergeProgress(previous, row))}
+                    />
+                    {!canParticipate && assignment.status !== 'completed' && (
+                        <p className="fc-footnote">
+                            Watch to the end on this page to vote and comment.
+                            Watching on YouTube won't update your progress.
+                        </p>
+                    )}
 
                     <a
                         href={assignment.url}
@@ -797,7 +795,7 @@ export default function DailyVideoPage({
                                             : ''
                                     }`}
                                     onClick={() => handleVote('yes')}
-                                    disabled={submittingVote}
+                                    disabled={!canParticipate || submittingVote}
                                 >
                                     Recommend
                                 </button>
@@ -814,7 +812,7 @@ export default function DailyVideoPage({
                                             : ''
                                     }`}
                                     onClick={() => handleVote('no')}
-                                    disabled={submittingVote}
+                                    disabled={!canParticipate || submittingVote}
                                 >
                                     Don't recommend
                                 </button>
@@ -868,18 +866,9 @@ export default function DailyVideoPage({
                                 const watchedSeconds =
                                     progress?.watched_seconds || 0;
 
-                                const percentage =
-                                    assignment.duration_sec &&
-                                    watchedSeconds > 0
-                                        ? Math.min(
-                                            100,
-                                            Math.round(
-                                                (watchedSeconds /
-                                                    assignment.duration_sec) *
-                                                    100
-                                            )
-                                        )
-                                        : 0;
+                                const percentage = completed ? 100 : assignment.duration_sec
+                                    ? Math.min(99, Math.round(100 * watchedSeconds / assignment.duration_sec))
+                                    : 0;
 
                                 const memberName =
                                     member.display_name ||
@@ -947,7 +936,7 @@ export default function DailyVideoPage({
                                                 {' '}watched
                                             </span>
 
-                                            {assignment.duration_sec && (
+                                            {(assignment.duration_sec || completed) && (
                                                 <span>{percentage}%</span>
                                             )}
                                         </div>
@@ -958,8 +947,7 @@ export default function DailyVideoPage({
                     )}
 
                     <p className="fc-watch-progress-note">
-                        Progress appears when a viewing session is recorded.
-                        Completion is based on the tracking system.
+                        Progress is saved every five seconds, on pause and at the end of the video.
                     </p>
                 </section>
             )}
@@ -1035,11 +1023,7 @@ export default function DailyVideoPage({
                         <p className="fc-login-error">{commentsError}</p>
                     )}
 
-                    {watchProgress.some(
-                        progress =>
-                            progress.user_id === user?.id &&
-                            progress.completed
-                    ) ? (
+                    {canParticipate ? (
                         <form
                             className="fc-comment-form"
                             onSubmit={handleSubmitComment}

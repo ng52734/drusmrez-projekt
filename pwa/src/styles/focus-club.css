@@ -1979,6 +1979,11 @@ button {
     min-width: 140px;
 }
 
+.fc-voting-buttons button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 .fc-vote-no {
     background: #eeeaf4;
     color: #68558d;
