@@ -75,7 +75,28 @@ export default function App() {
     currentStreak: 0
 });
 
-    // Load real weekly statistics from Supabase
+    // Share the logged-in Supabase session with the extension when requested.
+    useEffect(() => {
+        const extensionId = new URLSearchParams(window.location.search).get('extension_id');
+        if (!extensionId || !user?.id || !window.chrome?.runtime?.sendMessage) return;
+
+        supabase.auth.getSession().then(({ data, error }) => {
+            if (error || !data.session?.access_token) return;
+
+            window.chrome.runtime.sendMessage(extensionId, {
+                type: 'CONNECT_SESSION',
+                accessToken: data.session.access_token
+            }, response => {
+                if (window.chrome.runtime.lastError) {
+                    console.error('Extension connection error:', window.chrome.runtime.lastError.message);
+                } else if (!response?.ok) {
+                    console.error('Extension connection failed:', response?.reason);
+                }
+            });
+        });
+    }, [user?.id]);
+
+    // Load the extension's weekly statistics from Supabase
     useEffect(() => {
         let cancelled = false;
 
@@ -110,10 +131,11 @@ export default function App() {
                 const weekStart = getDateOffset(today, -6);
 
                 const { data, error } = await supabase
-                    .from('daily_usage')
-                    .select('usage_date, videos_watched, seconds_watched')
+                    .from('metric_events')
+                    .select('event_type, seconds_watched, client_timestamp')
                     .eq('user_id', user.id)
-                    .order('usage_date', { ascending: false });
+                    .gte('client_timestamp', `${weekStart}T00:00:00.000Z`)
+                    .order('client_timestamp', { ascending: false });
 
                 if (error) throw error;
 
@@ -121,27 +143,23 @@ export default function App() {
 
                 const records = data || [];
 
-                const weeklyRecords = records.filter(
-                    item =>
-                        item.usage_date >= weekStart &&
-                        item.usage_date <= today
-                );
-
-                const totalSeconds = weeklyRecords.reduce(
-                    (sum, item) => sum + (item.seconds_watched || 0),
+                const totalSeconds = records.reduce(
+                    (sum, item) => sum + (item.event_type === 'watch_tick'
+                        ? (item.seconds_watched || 0)
+                        : 0),
                     0
                 );
 
-                const totalVideos = weeklyRecords.reduce(
-                    (sum, item) => sum + (item.videos_watched || 0),
+                const totalVideos = records.reduce(
+                    (sum, item) => sum + (item.event_type === 'video_view' ? 1 : 0),
                     0
                 );
 
                 // Calculate consecutive active days
                 const activeDates = new Set(
                     records
-                        .filter(item => (item.videos_watched || 0) > 0)
-                        .map(item => item.usage_date)
+                        .filter(item => item.event_type === 'video_view')
+                        .map(item => item.client_timestamp.slice(0, 10))
                 );
 
                 let streak = 0;

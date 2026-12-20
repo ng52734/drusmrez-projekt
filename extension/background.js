@@ -4,10 +4,10 @@ const DEFAULT_CONFIG = {
   cooldownEveryNVideos: 8,      // pauza svakih X videa
   cooldownSeconds: 20,          // trajanje pauze u sekundama
   maxSwitchesPerMinute: 12,     // anti-rapid-scroll prag
-  supabaseUrl: "",              // npr. https://xyz.supabase.co
-  supabaseAnonKey: "",
+  supabaseUrl: "https://ffaohsmmrggrrdkrjwbn.supabase.co",
+  supabaseAnonKey: "sb_publishable_-tQCRPMoPRi_UeRHiAATbA_3bgz728K",
   accessToken: "",              // JWT iz PWA/Supabase Auth (ako je povezano)
-  pwaUrl: "https://your-pwa.vercel.app"
+  pwaUrl: "https://drusmrez-projekt.onrender.com"
 };
 
 function todayKey() {
@@ -57,7 +57,7 @@ async function enqueueEvent(event) {
   const { pendingEvents } = await getState();
   pendingEvents.push({
     ...event,
-    clientTimestamp: new Date().toISOString()
+    client_timestamp: new Date().toISOString()
   });
   // Ograniči buffer na zadnjih 500 događaja da ne naraste previše offline
   const trimmed = pendingEvents.slice(-500);
@@ -187,6 +187,12 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         dirty: true
       };
       await chrome.storage.local.set({ stats: nextStats });
+      await enqueueEvent({
+        event_type: "watch_tick",
+        platform: message.platform || "unknown",
+        seconds_watched: deltaSec
+      });
+      syncToBackend();
       sendResponse({ stats: nextStats });
       return;
     }

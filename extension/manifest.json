@@ -11,7 +11,8 @@
     "host_permissions": [
         "https://www.youtube.com/*",
         "https://m.youtube.com/*",
-        "https://www.instagram.com/*"
+        "https://www.instagram.com/*",
+        "https://ffaohsmmrggrrdkrjwbn.supabase.co/*"
     ],
     "background": {
         "service_worker": "background.js"
@@ -19,10 +20,9 @@
     "content_scripts": [
         {
             "matches": [
-                "https://www.youtube.com/shorts/*",
-                "https://m.youtube.com/shorts/*",
-                "https://www.instagram.com/reels/*",
-                "https://www.instagram.com/reel/*"
+                "https://www.youtube.com/*",
+                "https://m.youtube.com/*",
+                "https://www.instagram.com/*"
             ],
             "js": [
                 "content.js"
@@ -36,5 +36,11 @@
     "action": {
         "default_popup": "popup.html",
         "default_title": "ScrollGuard"
+    },
+    "externally_connectable": {
+        "matches": [
+            "https://drusmrez-projekt.onrender.com/*",
+            "http://localhost:*/*"
+        ]
     }
 }
