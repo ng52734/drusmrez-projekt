@@ -55,13 +55,32 @@ test('Zagreb midnight respects winter and summer offsets', () => {
 });
 
 test('the group card remains at 50% after the current viewer finishes', () => {
-    const result = summarizeGroups(groups, [video], [watched, watched,
+    const result = summarizeGroups([groups[0]], [video], [watched, watched,
         { ...watched, user_id: 'former' }, { ...watched, user_id: 'friend', completed: false },
     ], 'me');
     assert.equal(result.state, 'all-complete');
     assert.equal(result.video, null);
     assert.deepEqual(result.cards[0].today, { watchedCount: 1, totalMembers: 2, percent: 50 });
+});
+
+test('a group without a pick prevents all-complete even after watching every available video', () => {
+    const result = summarizeGroups(groups, [video], [watched], 'me');
+    assert.equal(result.state, 'no-video');
+    assert.equal(result.video, null);
+    assert.deepEqual(result.videos, []);
+    assert.deepEqual(result.cards[0].today, { watchedCount: 1, totalMembers: 2, percent: 50 });
     assert.equal(result.cards[1].today, null);
+});
+
+test('all-complete requires a watched active pick in every group', () => {
+    const second = { ...video, id: 'b', group_id: 'second' };
+    const pending = summarizeGroups(groups, [video, second], [watched], 'me');
+    assert.equal(pending.state, 'ready');
+    assert.deepEqual(pending.videos.map(item => item.id), ['b']);
+    const done = summarizeGroups(groups, [video, second],
+        [watched, { ...watched, assignment_id: 'b' }], 'me');
+    assert.equal(done.state, 'all-complete');
+    assert.deepEqual(done.videos, []);
 });
 
 test('completed and pending groups have separate counts and the pick matches its card', () => {

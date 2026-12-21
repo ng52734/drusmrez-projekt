@@ -1,9 +1,15 @@
+const accountButton = document.getElementById("connectBtn");
+const statusText = document.getElementById("status");
+let busy = false;
 let refreshId = 0;
 async function load(fillSettings = true) {
     const id = ++refreshId;
     const res = await chrome.runtime.sendMessage({ type: "GET_STATUS" });
     if (!res?.stats || id !== refreshId) return;
-    const { config, stats } = res;
+    const { config, stats, connected } = res;
+    accountButton.dataset.connected = String(connected);
+    accountButton.textContent = connected ? "Odjava Google računa" : "Poveži Google račun";
+    accountButton.disabled = busy;
 
     document.getElementById("videos").textContent =
         String(stats.videosWatched);
@@ -14,9 +20,6 @@ async function load(fillSettings = true) {
     if (fillSettings) {
         document.getElementById("videoLimit").value = config.dailyVideoLimit;
         document.getElementById("minuteLimit").value = config.dailyMinutesLimit;
-        document.getElementById("supabaseUrl").value = config.supabaseUrl || "";
-        document.getElementById("supabaseAnonKey").value = config.supabaseAnonKey || "";
-        document.getElementById("accessToken").value = config.accessToken || "";
     }
 
     const count = stats.videosWatched + (stats.clubVideos || 0);
@@ -27,7 +30,8 @@ async function load(fillSettings = true) {
     document.getElementById("club").textContent = stats.clubVideos ?? "—";
     document.getElementById("clubTime").textContent = stats.clubSeconds == null ? "—" : format(stats.clubSeconds);
     document.getElementById("clubStatus").textContent = res.error === "connect"
-        ? "Poveži Google račun za usklađivanje limita. Prikazani su lokalni podaci."
+        ? connected ? "Sesija je istekla. Otvori Focus Club za obnovu veze ili se odjavi."
+            : "Poveži Google račun za usklađivanje limita. Prikazani su lokalni podaci."
         : res.error ? "Sinkronizacija nije uspjela. Prikazani su zadnji poznati podaci."
         : count >= config.dailyVideoLimit || seconds >= config.dailyMinutesLimit * 60
             ? "Dnevni limit je dosegnut." : "";
@@ -53,14 +57,30 @@ document.getElementById("syncBtn").addEventListener("click", async () => {
         : `Čeka auth/mrežu (${res?.reason || "offline"}).`;
 });
 
-document.getElementById("connectBtn").addEventListener("click", async () => {
-    const res = await chrome.runtime.sendMessage({ type: "GET_STATUS" });
-    const pwaUrl = res?.config?.pwaUrl || "https://drusmrez-projekt.onrender.com";
-    const separator = pwaUrl.includes("?") ? "&" : "?";
-    await chrome.tabs.create({
-        url: `${pwaUrl}${separator}extension_id=${encodeURIComponent(chrome.runtime.id)}`
-    });
+accountButton.addEventListener("click", async () => {
+    if (busy) return;
+    busy = true;
+    accountButton.disabled = true;
+    ++refreshId;
+    try {
+        if (accountButton.dataset.connected === "true") {
+            statusText.textContent = "Odjava u tijeku…";
+            const result = await chrome.runtime.sendMessage({ type: "SIGN_OUT" });
+            if (!result?.ok) throw new Error();
+            statusText.textContent = result.revoked
+                ? "Odjavljen je račun iz ScrollGuarda i Focus Cluba."
+                : "Odjava spremljena lokalno. Provjeri Focus Club kad se veza obnovi.";
+            await load();
+        } else {
+            await chrome.runtime.sendMessage({ type: "OPEN_FOCUS_CLUB" });
+        }
+    } catch {
+        statusText.textContent = "Promjena računa nije uspjela. Pokušaj ponovno.";
+    } finally {
+        busy = false;
+        accountButton.disabled = false;
+    }
 });
 
 load();
-setInterval(() => load(false), 15000);
+setInterval(() => !busy && load(false), 15000);

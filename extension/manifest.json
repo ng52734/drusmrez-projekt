@@ -31,6 +31,14 @@
                 "overlay.css"
             ],
             "run_at": "document_idle"
+        },
+        {
+            "matches": [
+                "https://drusmrez-projekt.onrender.com/*",
+                "http://localhost/*"
+            ],
+            "js": ["focusClub.js"],
+            "run_at": "document_start"
         }
     ],
     "action": {
@@ -40,7 +48,7 @@
     "externally_connectable": {
         "matches": [
             "https://drusmrez-projekt.onrender.com/*",
-            "http://localhost:*/*"
+            "http://localhost/*"
         ]
     }
 }

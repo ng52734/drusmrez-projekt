@@ -197,7 +197,11 @@ export default function HomePage({
             ) : videoState === 'no-video' ? (
                 <section className="fc-panel">
                     <h3>Waiting for today's pick</h3>
-                    <p>Your group curators haven't submitted today's videos yet.</p>
+                    {groups.some(group => group.today) ? (
+                        <p>You've watched all available videos. Other groups haven't posted their picks yet.</p>
+                    ) : (
+                        <p>Your group curators haven't submitted today's videos yet.</p>
+                    )}
                 </section>
             ) : (
                 <section className="fc-panel">

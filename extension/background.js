@@ -69,7 +69,7 @@ async function refreshLimits() {
     ]);
     if (!profile) throw new Error("profile");
     // Migrate a pre-existing custom local setting only onto an untouched profile.
-    const migrate = !config.userId && profile.daily_video_limit === 30 &&
+    const migrate = (!config.userId || config.firstLink) && profile.daily_video_limit === 30 &&
       profile.daily_time_limit_sec === 1500 &&
       (config.dailyVideoLimit !== 30 || config.dailyMinutesLimit !== 25);
     if (config.pendingLimits || migrate) {
@@ -83,6 +83,7 @@ async function refreshLimits() {
       config.dailyMinutesLimit = profile.daily_time_limit_sec / 60;
     }
     config.userId = userId;
+    delete config.firstLink;
     const assignments = new Map();
     for (const row of rows) {
       if (clubDay.format(new Date(row.completed_at || row.updated_at)) !== stats.date) continue;
@@ -215,41 +216,99 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   }
 });
 
-chrome.runtime.onMessageExternal.addListener((message, _sender, sendResponse) => {
-  if (message?.type !== "CONNECT_SESSION") return false;
+function clientConfig(config) {
+  const { dailyVideoLimit, dailyMinutesLimit, pwaUrl } = config;
+  return { dailyVideoLimit, dailyMinutesLimit, pwaUrl };
+}
 
-  const accessToken = message.accessToken;
-  if (typeof accessToken !== "string" || !accessToken.trim()) {
-    sendResponse({ ok: false, reason: "missing_access_token" });
+async function disconnect({ config, stats, pendingEvents }) {
+  if (!config.accessToken) return { ok: true, revoked: true };
+  const origin = config.linkedOrigin || new URL(DEFAULT_CONFIG.pwaUrl).origin;
+  // Queue a browser-side sign-out too: revoking the refresh token alone
+  // doesn't remove the application's current session from its storage.
+  const pendingLogout = { id: crypto.randomUUID(), origin, userId: config.userId };
+  const saved = config.userId ? { ["usage:" + config.userId]: { stats, pendingEvents } } : {};
+  const guest = (await chrome.storage.local.get("usage:guest"))["usage:guest"];
+  await chrome.storage.local.set({
+    ...saved, pendingLogout,
+    config: { ...DEFAULT_CONFIG, signedOut: true },
+    stats: guest?.stats || emptyDayStats(),
+    pendingEvents: guest?.pendingEvents || []
+  });
+
+  // Also revoke the linked session when there are no open Focus Club tabs.
+  let revoked = false;
+  try {
+    const response = await fetch(config.supabaseUrl + "/auth/v1/logout?scope=local", {
+      method: "POST", signal: AbortSignal.timeout(5000),
+      headers: { apikey: config.supabaseAnonKey, Authorization: `Bearer ${config.accessToken}` }
+    });
+    revoked = response.ok;
+  } catch {
+    // The local disconnect and pending action survive a network failure.
+  }
+  return { ok: true, revoked };
+}
+
+chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
+  if (!["SESSION_STATUS", "LOGOUT_HANDLED", "CONNECT_SESSION", "REFRESH_SESSION"].includes(message?.type)) {
     return false;
   }
+  const origin = sender.origin;
+  if (!origin || sender.frameId !== 0) return false;
 
   schedule(async () => {
     const { config, stats, pendingEvents } = await getState();
+    const { pendingLogout } = await chrome.storage.local.get("pendingLogout");
+    const pending = pendingLogout?.origin === origin ? pendingLogout : null;
+    const linked = Boolean(config.accessToken && config.userId === message.userId &&
+      (!config.linkedOrigin || config.linkedOrigin === origin));
+
+    if (message.type === "SESSION_STATUS") {
+      return {
+        linked,
+        logoutId: pending?.id,
+        signOut: Boolean(pending && message.userId && (!pending.userId || pending.userId === message.userId))
+      };
+    }
+    if (message.type === "LOGOUT_HANDLED") {
+      if (pending && pending.id === message.logoutId) {
+        await chrome.storage.local.remove("pendingLogout");
+      }
+      return { ok: true };
+    }
+
+    const accessToken = message.accessToken;
+    const refresh = message.type === "REFRESH_SESSION";
+    if (pending || (refresh && !linked) || typeof accessToken !== "string" || !accessToken.trim()) {
+      return { ok: false };
+    }
+    if (linked && config.accessToken === accessToken) return { ok: true };
     const user = await request({ ...config, accessToken }, "/auth/v1/user");
-    if (!user.id) throw new Error("Missing user");
-    if (config.userId && config.userId !== user.id) {
-      // Keep local unsent events isolated when the linked account changes.
+    if (!user.id || (refresh && config.userId !== user.id)) return { ok: false };
+
+    const updates = {};
+    if (config.signedOut || (config.userId && config.userId !== user.id)) {
+      // Only restore the incoming account's own queued events and counters.
       const key = "usage:" + user.id;
       const previous = (await chrome.storage.local.get(key))[key];
-      await chrome.storage.local.set({
-        ["usage:" + config.userId]: { stats, pendingEvents },
-        stats: previous?.stats || emptyDayStats(),
-        pendingEvents: previous?.pendingEvents || []
-      });
-      config.pendingLimits = false;
-      config.userId = user.id;
-      config.dailyVideoLimit = DEFAULT_CONFIG.dailyVideoLimit;
-      config.dailyMinutesLimit = DEFAULT_CONFIG.dailyMinutesLimit;
+      updates["usage:" + (config.userId || "guest")] = { stats, pendingEvents };
+      updates.stats = previous?.stats || emptyDayStats();
+      updates.pendingEvents = previous?.pendingEvents || [];
+      if (config.userId) {
+        config.pendingLimits = false;
+        config.dailyVideoLimit = DEFAULT_CONFIG.dailyVideoLimit;
+        config.dailyMinutesLimit = DEFAULT_CONFIG.dailyMinutesLimit;
+      }
     }
-    await chrome.storage.local.set({ config: { ...config, accessToken } });
+    if (!config.userId && !config.signedOut) config.firstLink = true;
+    delete config.signedOut;
+    config.linkedOrigin = origin;
+    config.userId = user.id;
+    await chrome.storage.local.set({ ...updates, config: { ...config, accessToken } });
     await refreshLimits();
-  }).then(() => {
-    sendResponse({ ok: true });
-  }).catch(() => {
-    sendResponse({ ok: false, reason: "storage_error" });
-  });
-
+    return { ok: true };
+  }).then(sendResponse, () => sendResponse({ ok: false, reason: "connection_failed" }));
   return true;
 });
 
@@ -261,7 +320,20 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     const now = Date.now();
 
     if (message.type === "GET_STATUS") {
-      sendResponse({ config, stats, error: state.error });
+      sendResponse({ config: clientConfig(config), stats, connected: Boolean(config.accessToken), error: state.error });
+      return;
+    }
+
+    if (message.type === "SIGN_OUT") {
+      sendResponse(await disconnect(state));
+      return;
+    }
+
+    if (message.type === "OPEN_FOCUS_CLUB") {
+      const url = new URL(DEFAULT_CONFIG.pwaUrl);
+      url.searchParams.set("extension_id", chrome.runtime.id);
+      await chrome.tabs.create({ url: url.href });
+      sendResponse({ ok: true });
       return;
     }
 
@@ -280,7 +352,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
     if (message.type === "RECORD_VIDEO_VIEW") {
       if (atLimit(config, stats)) {
-        sendResponse({ config, stats, blocked: true });
+        sendResponse({ config: clientConfig(config), stats, blocked: true });
         return;
       }
       const platform = message.platform || "unknown";
@@ -329,7 +401,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       });
 
       await syncToBackend();
-      sendResponse({ config, stats: nextStats, cooldownReason: reason });
+      sendResponse({ config: clientConfig(config), stats: nextStats, cooldownReason: reason });
       return;
     }
 

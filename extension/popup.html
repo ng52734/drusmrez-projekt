@@ -56,6 +56,10 @@
             cursor: pointer;
         }
 
+        #connectBtn { background: #475569; }
+        #connectBtn[data-connected="true"] { background: #912f48; }
+        button:disabled { opacity: 0.65; cursor: wait; }
+
         #status {
             font-size: 12px;
             color: #a5b4fc;
@@ -84,19 +88,10 @@
     <label for="minuteLimit">Dnevni limit (minute)</label>
     <input id="minuteLimit" type="number" min="1" max="600" />
 
-    <label for="supabaseUrl">Supabase URL</label>
-    <input id="supabaseUrl" type="url" placeholder="https://project.supabase.co" />
-
-    <label for="supabaseAnonKey">Supabase anon key</label>
-    <input id="supabaseAnonKey" type="password" autocomplete="off" />
-
-    <label for="accessToken">Supabase access token</label>
-    <input id="accessToken" type="password" autocomplete="off" />
-
     <button id="saveBtn" type="button">Spremi limite</button>
-    <button id="connectBtn" type="button" style="background:#475569;">Poveži Google račun</button>
+    <button id="connectBtn" type="button" disabled>Poveži Google račun</button>
     <button id="syncBtn" type="button" style="background:#334155;">Sinkroniziraj metrike</button>
-    <div id="status"></div>
+    <div id="status" role="status"></div>
     <script src="popup.js"></script>
 </body>
 

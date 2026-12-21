@@ -8,14 +8,14 @@ import { createServer } from 'vite';
 const vite = await createServer({
     root: fileURLToPath(new URL('../', import.meta.url)),
     configFile: false,
-    server: { middlewareMode: true, hmr: false, watch: null },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true },
 });
 after(() => vite.close());
 
 const { default: TasksPage } = await vite.ssrLoadModule('/src/pages/TasksPage.jsx');
 const { default: HomePage } = await vite.ssrLoadModule('/src/pages/HomePage.jsx');
-const { default: RewardsPage } = await vite.ssrLoadModule('/src/pages/RewardsPage.jsx');
+const { default: RewardBalance } = await vite.ssrLoadModule('/src/components/RewardBalance.jsx');
 const tasks = [
     { id: 'a', title: 'Watch', description: 'Finish a video.', rewardPoints: 20, completed: true },
     { id: 'b', title: 'Vote', description: 'Vote either way.', rewardPoints: 10, completed: false },
@@ -43,11 +43,28 @@ test('only a fully completed list shows the success message', () => {
     assert.doesNotMatch(render(TasksPage, { tasks: [] }), /Great work/);
 });
 
-test('loading and query failures are distinct from a confirmed zero balance', () => {
+test('daily tasks distinguish loading from query failure', () => {
     assert.match(render(TasksPage, {}), /Loading daily tasks/);
     assert.match(render(TasksPage, { tasks: null }), /role="alert"/);
-    assert.match(render(RewardsPage, {}), /Loading points/);
-    assert.match(render(RewardsPage, { points: null }), /Points unavailable/);
-    assert.match(render(RewardsPage, { points: 0 }), />0 points</);
-    assert.match(render(RewardsPage, { points: 77 }), />77 points</);
+});
+
+test('loading and query failures are distinct from a confirmed zero balance', () => {
+    assert.match(render(RewardBalance, { points: null, loading: true }), /Loading points/);
+    const failure = render(RewardBalance, { points: null, error: 'Network error' });
+    assert.match(failure, /Points unavailable/);
+    assert.doesNotMatch(failure, />0 points</);
+    assert.match(render(RewardBalance, { points: 0 }), />0 points</);
+    assert.match(render(RewardBalance, { points: 77 }), />77 points</);
+    assert.match(render(RewardBalance, { points: 77, error: 'Refresh failed' }), />77 points</);
+});
+
+test('Home distinguishes waiting for all picks from waiting for the remaining groups', () => {
+    const waiting = { id: 'second', today: null };
+    const watched = { id: 'first', today: { watchedCount: 1, totalMembers: 2, percent: 50 } };
+    const home = groups => render(HomePage, { tasks, groups, videoState: 'no-video' });
+    assert.match(home([waiting]), /Your group curators/);
+    const mixed = home([watched, waiting]);
+    assert.match(mixed, /watched all available videos/);
+    assert.match(mixed, /1 of 2 members finished/);
+    assert.doesNotMatch(mixed, /all caught up/);
 });

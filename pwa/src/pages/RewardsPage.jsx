@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from 'react';
+import RewardBalance from '../components/RewardBalance.jsx';
 import SectionHeading from '../components/SectionHeading.jsx';
 import { supabase } from '../lib/supabase.js';
 
@@ -285,33 +286,7 @@ export default function RewardsPage({
                 subtitle="Take on weekly challenges and earn points through consistent progress."
             />
 
-            <div
-                className="fc-panel"
-                style={{ marginBottom: 24 }}
-            >
-                <span className="fc-overline">
-                    YOUR POINTS BALANCE
-                </span>
-
-                <h2
-                    style={{
-                        margin: '8px 0',
-                        color: 'var(--fc-text)',
-                        fontWeight: 600,
-                    }}
-                >
-                    {loading && metrics.points === null
-                        ? 'Loading points...'
-                        : error && metrics.points === null
-                            ? 'Points unavailable'
-                            : `${(metrics.points ?? 0).toLocaleString()} points`}
-                </h2>
-
-                <p className="fc-footnote">
-                    Includes daily task points and permanent
-                    group challenge rewards.
-                </p>
-            </div>
+            <RewardBalance points={metrics.points} loading={loading} error={error} />
 
             <div
                 className="fc-panel"

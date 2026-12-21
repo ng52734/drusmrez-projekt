@@ -14,6 +14,7 @@ import NotificationCenter from './components/NotificationCenter.jsx';
 import './styles/focus-club.css';
 
 import { supabase } from './lib/supabase.js';
+import { watchScrollGuard } from './lib/scrollGuardSession.js';
 import { zagrebDate } from './lib/homeMetrics.js';
 import { useGroupVideos, useWeeklyStats } from './lib/useHomeMetrics.js';
 import { useDailyTasks } from './lib/useDailyTasks.js';
@@ -70,27 +71,9 @@ export default function App() {
     const daily = useDailyTasks(showTasks ? user?.id : null, today);
     const tasks = daily === null ? null : daily?.tasks;
 
-    // Share the logged-in Supabase session with the extension when requested.
     useEffect(() => {
-        const extensionId = new URLSearchParams(window.location.search).get('extension_id');
-        if (!extensionId || !user?.id || !window.chrome?.runtime?.sendMessage) return;
-
-        supabase.auth.getSession().then(({ data, error }) => {
-            if (error || !data.session?.access_token) return;
-
-            window.chrome.runtime.sendMessage(extensionId, {
-                type: 'CONNECT_SESSION',
-                accessToken: data.session.access_token
-            }, response => {
-                if (window.chrome.runtime.lastError) {
-                    console.error('Extension connection error:', window.chrome.runtime.lastError.message);
-                } else if (!response?.ok) {
-                    console.error('Extension connection failed:', response?.reason);
-                }
-            });
-        });
-    }, [user?.id]);
-
+        if (!loading) return watchScrollGuard(supabase.auth);
+    }, [loading, user]);
 
     // Also refresh the day when a sleeping tab returns after midnight.
     useEffect(() => {

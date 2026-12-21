@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { setImmediate } from 'node:timers/promises';
+import { watchScrollGuard } from '../src/lib/scrollGuardSession.js';
 import { dailyLimit } from '../src/lib/dailyLimit.js';
 
 const file = name => readFileSync(new URL('../../extension/' + name, import.meta.url), 'utf8');
@@ -19,19 +20,28 @@ function worker(rows, token = 'session', usage = []) {
     const limits = { ...profile };
     const requests = [];
     let listener;
+    let external;
+    const tabs = [];
+    const changes = new EventTarget();
     const event = { addListener() {} };
     const chrome = {
-        runtime: { onInstalled: event, onMessageExternal: event, onMessage: {
+        tabs: { create(tab) { tabs.push(tab); } },
+        runtime: { id: 'a'.repeat(32), onInstalled: event,
+            onMessageExternal: { addListener(fn) { external = fn; } }, onMessage: {
             addListener(fn) { listener = fn; }
         } },
         alarms: { onAlarm: event },
         storage: { local: {
             async get() { return structuredClone(data); },
-            async set(values) { Object.assign(data, structuredClone(values)); }
+            async remove(key) { delete data[key]; },
+            async set(values) {
+                Object.assign(data, structuredClone(values));
+                if (values.pendingLogout) changes.dispatchEvent(new Event('logout'));
+            }
         } }
     };
     runInNewContext(file('background.js'), {
-        chrome, AbortSignal,
+        chrome, AbortSignal, URL, crypto,
         Date: class extends Date {
             constructor(value = today) { super(value); }
             static now() { return Date.parse(today); }
@@ -40,6 +50,7 @@ function worker(rows, token = 'session', usage = []) {
             const path = new URL(url);
             const body = options.body && JSON.parse(options.body);
             requests.push({ path, body });
+            if (path.pathname === '/auth/v1/logout') return { ok: token !== 'expired' };
             if (token === 'expired') return { ok: false, status: 401 };
             if (options.method === 'PATCH') Object.assign(limits, body);
             const result = {
@@ -56,12 +67,17 @@ function worker(rows, token = 'session', usage = []) {
     function send(message) {
         return new Promise(resolve => listener(message, {}, resolve));
     }
-    return { send, requests, limits };
+    function sendExternal(id, message) {
+        assert.equal(id, chrome.runtime.id);
+        const sender = { origin: 'https://drusmrez-projekt.onrender.com', frameId: 0 };
+        return new Promise(resolve => external(message, sender, resolve));
+    }
+    return { send, requests, limits, tabs, sendExternal, data, changes, id: chrome.runtime.id };
 }
 
 async function popup(send) {
     const elements = Object.fromEntries([...file('popup.html').matchAll(/id="([^"]+)"/g)]
-        .map(([, id]) => [id, { addEventListener() {} }]));
+        .map(([, id]) => [id, { dataset: {}, addEventListener(type, fn) { this[type] = fn; } }]));
     let refresh;
     runInNewContext(file('popup.js'), {
         document: { getElementById: id => elements[id] },
@@ -147,7 +163,100 @@ test('missing or expired login leaves local limits visible and asks for reconnec
         const { elements } = await popup(send);
         assert.equal(elements.club.textContent, '—');
         assert.equal(elements.total.textContent, '0 / 30');
-        assert.match(elements.clubStatus.textContent, /poveži Google račun/i);
+        assert.match(elements.clubStatus.textContent, token ? /istekla/i : /poveži Google račun/i);
+        assert.equal(elements.connectBtn.textContent, token ? 'Odjava Google računa' : 'Poveži Google račun');
         assert.equal(requests.length, token ? 1 : 0);
     }
+});
+
+function focusClub(extension, userId = 'me', connect = false) {
+    const browser = new EventTarget();
+    const storage = new Map();
+    const signOuts = [];
+    browser.chrome = { runtime: { sendMessage: extension.sendExternal } };
+    browser.location = new URL('https://drusmrez-projekt.onrender.com/#home');
+    if (connect) browser.location.searchParams.set('extension_id', extension.id);
+    browser.history = { replaceState(_, title, url) { browser.location = url; } };
+    browser.localStorage = { getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v),
+        removeItem: k => storage.delete(k) };
+    const chrome = { runtime: { id: extension.id }, storage: { onChanged: {
+        addListener(fn) {
+            extension.changes.addEventListener('logout', () => fn({ pendingLogout: { newValue: true } }, 'local'));
+        }
+    } } };
+    runInNewContext(file('focusClub.js'), { chrome, window: browser, CustomEvent });
+    let session = { user: { id: userId }, access_token: 'session' };
+    const dispose = watchScrollGuard({
+        async getSession() { return { data: { session } }; },
+        async signOut(options) { signOuts.push(options); session = null; return {}; }
+    }, browser);
+    return { browser, signOuts, dispose };
+}
+
+test('connect and logout use the same button, sign out the current session and isolate pending usage', async () => {
+    const extension = worker([row], '');
+    const { send, data, tabs, requests } = extension;
+    const { elements, refresh } = await popup(send);
+    assert.doesNotMatch(file('popup.html'), /supabase|accessToken/i);
+    await elements.connectBtn.click();
+    assert.equal(new URL(tabs[0].url).searchParams.get('extension_id'), extension.id);
+    const app = focusClub(extension, 'me', true);
+    await setImmediate();
+    assert.equal(app.browser.location.search, '');
+    assert.equal(app.browser.location.hash, '#home');
+    await refresh();
+    assert.equal(elements.connectBtn.textContent, 'Odjava Google računa');
+    const status = await send({ type: 'GET_STATUS' });
+    assert.equal(status.connected, true);
+    assert.equal('accessToken' in status.config, false);
+    data.pendingEvents = [{ event_type: 'video_view', client_timestamp: today }];
+    await elements.connectBtn.click();
+    await setImmediate();
+    assert.equal(data.config.accessToken, '');
+    assert.equal(data.config.userId, undefined);
+    assert.equal(data.pendingEvents.length, 0);
+    assert.equal(data['usage:me'].pendingEvents.length, 1);
+    assert.equal(data.pendingLogout, undefined);
+    assert.equal(elements.connectBtn.textContent, 'Poveži Google račun');
+    assert.equal(requests.at(-1).path.search, '?scope=local');
+    assert.deepEqual(app.signOuts, [{ scope: 'local' }]);
+    assert.equal((await send({ type: 'FORCE_SYNC' })).reason, 'missing_supabase_auth');
+    const stale = await extension.sendExternal(extension.id, {
+        type: 'REFRESH_SESSION', userId: 'me', accessToken: 'stale'
+    });
+    assert.equal(stale.ok, false);
+    app.dispose();
+    focusClub(extension, 'me', true);
+    await setImmediate();
+    assert.equal(data.pendingEvents.length, 1);
+    assert.equal(data.config.userId, 'me');
+});
+
+test('a closed app handles pending logout once, without signing out a different account', async () => {
+    for (const id of ['me', 'another']) {
+        const extension = worker([]);
+        await extension.send({ type: 'GET_STATUS' });
+        await extension.send({ type: 'SIGN_OUT' });
+        assert.ok(extension.data.pendingLogout);
+        const app = focusClub(extension, id);
+        await setImmediate();
+        assert.equal(app.signOuts.length, id === 'me' ? 1 : 0);
+        assert.equal(extension.data.pendingLogout, undefined);
+        assert.equal(extension.data.config.accessToken, '');
+    }
+});
+
+test('failed remote revocation still clears an expired connection locally', async () => {
+    const extension = worker([], 'expired');
+    extension.data.config.userId = 'me';
+    const app = focusClub(extension);
+    await setImmediate();
+    const { elements } = await popup(extension.send);
+    await elements.connectBtn.click();
+    await setImmediate();
+    assert.equal(extension.data.config.accessToken, '');
+    assert.equal(elements.connectBtn.textContent, 'Poveži Google račun');
+    assert.match(elements.status.textContent, /lokalno/);
+    assert.deepEqual(app.signOuts, [{ scope: 'local' }]);
+    assert.equal(extension.data.pendingLogout, undefined);
 });
