@@ -10,12 +10,102 @@ const DEFAULT_CONFIG = {
   pwaUrl: "https://drusmrez-projekt.onrender.com"
 };
 
+const clubDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Zagreb", year: "numeric", month: "2-digit", day: "2-digit"
+});
+
 function todayKey() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  return clubDay.format(new Date());
+}
+
+// Serialize storage updates and sync so a stale response cannot clear a newer view.
+let queue = Promise.resolve();
+function schedule(work) {
+  const task = queue.then(work);
+  queue = task.catch(() => {});
+  return task;
+}
+
+function totals(stats) {
+  return {
+    videos: stats.videosWatched + (stats.clubVideos || 0),
+    seconds: stats.watchSeconds + (stats.clubSeconds || 0)
+  };
+}
+
+function atLimit(config, stats) {
+  const { videos, seconds } = totals(stats);
+  return videos >= config.dailyVideoLimit || seconds >= config.dailyMinutesLimit * 60;
+}
+
+async function request(config, path, body) {
+  const headers = { apikey: config.supabaseAnonKey, Authorization: `Bearer ${config.accessToken}` };
+  if (body) Object.assign(headers, { "Content-Type": "application/json", Prefer: "return=representation" });
+  const result = await fetch(config.supabaseUrl + path, {
+    method: body ? "PATCH" : "GET", headers, cache: "no-store",
+    body: body && JSON.stringify(body), signal: AbortSignal.timeout(5000)
+  });
+  if (!result.ok) throw new Error(String(result.status));
+  return result.json();
+}
+
+// Keep the two sources separate. Only Shorts/Reels generate increment_usage events.
+async function refreshLimits() {
+  const state = await getState();
+  const { config, stats, pendingEvents } = state;
+  if (!config.accessToken) return { ...state, error: "connect" };
+  try {
+    const userId = config.userId || (await request(config, "/auth/v1/user")).id;
+    if (!userId) throw new Error("401");
+    const id = encodeURIComponent(userId);
+    const since = new Date(Date.now() - 25 * 3600000).toISOString();
+    const profilePath = "/rest/v1/profiles?id=eq." + id + "&select=daily_video_limit,daily_time_limit_sec";
+    const [[profile], usage, rows] = await Promise.all([
+      request(config, profilePath),
+      request(config, "/rest/v1/daily_usage?user_id=eq." + id +
+        "&usage_date=eq." + stats.date + "&select=videos_watched,seconds_watched"),
+      request(config, "/rest/v1/video_watch_progress?user_id=eq." + id +
+        "&updated_at=gte." + since + "&select=assignment_id,completed,watched_seconds,completed_at,updated_at")
+    ]);
+    if (!profile) throw new Error("profile");
+    // Migrate a pre-existing custom local setting only onto an untouched profile.
+    const migrate = !config.userId && profile.daily_video_limit === 30 &&
+      profile.daily_time_limit_sec === 1500 &&
+      (config.dailyVideoLimit !== 30 || config.dailyMinutesLimit !== 25);
+    if (config.pendingLimits || migrate) {
+      const updated = await request(config, profilePath, {
+        daily_video_limit: config.dailyVideoLimit, daily_time_limit_sec: config.dailyMinutesLimit * 60
+      });
+      if (!updated.length) throw new Error("profile");
+      config.pendingLimits = false;
+    } else {
+      config.dailyVideoLimit = profile.daily_video_limit;
+      config.dailyMinutesLimit = profile.daily_time_limit_sec / 60;
+    }
+    config.userId = userId;
+    const assignments = new Map();
+    for (const row of rows) {
+      if (clubDay.format(new Date(row.completed_at || row.updated_at)) !== stats.date) continue;
+      const prior = assignments.get(row.assignment_id);
+      if (!prior || (row.completed && !prior.completed) ||
+          (row.completed === prior.completed && row.watched_seconds > prior.watched_seconds)) {
+        assignments.set(row.assignment_id, row);
+      }
+    }
+    stats.clubVideos = assignments.size;
+    stats.clubSeconds = [...assignments.values()].reduce((n, r) => n + r.watched_seconds, 0);
+    const unsent = pendingEvents.filter(e => clubDay.format(new Date(e.client_timestamp)) === stats.date);
+    const remoteVideos = usage.reduce((n, r) => n + r.videos_watched, 0);
+    const remoteSeconds = usage.reduce((n, r) => n + r.seconds_watched, 0);
+    stats.videosWatched = Math.max(stats.videosWatched, remoteVideos +
+      unsent.filter(e => e.event_type === "video_view").length);
+    stats.watchSeconds = Math.max(stats.watchSeconds, remoteSeconds +
+      unsent.reduce((n, e) => n + (e.seconds_watched || 0), 0));
+    await chrome.storage.local.set({ config, stats });
+    return state;
+  } catch (error) {
+    return { ...state, error: ["401", "403"].includes(error.message) ? "connect" : "offline" };
+  }
 }
 
 function emptyDayStats(dateKey = todayKey()) {
@@ -82,7 +172,7 @@ async function syncToBackend() {
     }, { videos: 0, seconds: 0, bypasses: 0 });
 
     const res = await fetch(`${config.supabaseUrl}/rest/v1/rpc/increment_usage`, {
-      method: "POST",
+      method: "POST", signal: AbortSignal.timeout(5000),
       headers: {
         "Content-Type": "application/json",
         "apikey": config.supabaseAnonKey,
@@ -110,16 +200,18 @@ async function syncToBackend() {
   }
 }
 
-chrome.runtime.onInstalled.addListener(async () => {
+chrome.runtime.onInstalled.addListener(() => schedule(async () => {
   const { config, stats } = await getState();
   await chrome.storage.local.set({ config, stats });
   chrome.alarms.create("dailyResetAndSync", { periodInMinutes: 1 });
-});
+}));
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === "dailyResetAndSync") {
-    await getState(); // automatski resetira ako je novi dan
-    await syncToBackend();
+    await schedule(async () => {
+      await syncToBackend();
+      await refreshLimits();
+    });
   }
 });
 
@@ -132,15 +224,27 @@ chrome.runtime.onMessageExternal.addListener((message, _sender, sendResponse) =>
     return false;
   }
 
-  chrome.storage.local.get("config").then(({ config }) =>
-    chrome.storage.local.set({
-      config: {
-        ...DEFAULT_CONFIG,
-        ...(config || {}),
-        accessToken
-      }
-    })
-  ).then(() => {
+  schedule(async () => {
+    const { config, stats, pendingEvents } = await getState();
+    const user = await request({ ...config, accessToken }, "/auth/v1/user");
+    if (!user.id) throw new Error("Missing user");
+    if (config.userId && config.userId !== user.id) {
+      // Keep local unsent events isolated when the linked account changes.
+      const key = "usage:" + user.id;
+      const previous = (await chrome.storage.local.get(key))[key];
+      await chrome.storage.local.set({
+        ["usage:" + config.userId]: { stats, pendingEvents },
+        stats: previous?.stats || emptyDayStats(),
+        pendingEvents: previous?.pendingEvents || []
+      });
+      config.pendingLimits = false;
+      config.userId = user.id;
+      config.dailyVideoLimit = DEFAULT_CONFIG.dailyVideoLimit;
+      config.dailyMinutesLimit = DEFAULT_CONFIG.dailyMinutesLimit;
+    }
+    await chrome.storage.local.set({ config: { ...config, accessToken } });
+    await refreshLimits();
+  }).then(() => {
     sendResponse({ ok: true });
   }).catch(() => {
     sendResponse({ ok: false, reason: "storage_error" });
@@ -150,23 +254,35 @@ chrome.runtime.onMessageExternal.addListener((message, _sender, sendResponse) =>
 });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  (async () => {
-    const { config, stats } = await getState();
+  schedule(async () => {
+    const state = ["GET_STATUS", "RECORD_VIDEO_VIEW"].includes(message.type)
+      ? await refreshLimits() : await getState();
+    const { config, stats } = state;
     const now = Date.now();
 
     if (message.type === "GET_STATUS") {
-      sendResponse({ config, stats });
+      sendResponse({ config, stats, error: state.error });
       return;
     }
 
     if (message.type === "UPDATE_CONFIG") {
-      const nextConfig = { ...config, ...(message.payload || {}) };
+      const { dailyVideoLimit, dailyMinutesLimit } = message.payload;
+      if (![dailyVideoLimit, dailyMinutesLimit].every(n => Number.isInteger(n) && n > 0)) {
+        sendResponse({ ok: false });
+        return;
+      }
+      const nextConfig = { ...config, dailyVideoLimit, dailyMinutesLimit, pendingLimits: true };
       await chrome.storage.local.set({ config: nextConfig });
-      sendResponse({ ok: true, config: nextConfig });
+      const refreshed = await refreshLimits();
+      sendResponse({ ok: true, error: refreshed.error });
       return;
     }
 
     if (message.type === "RECORD_VIDEO_VIEW") {
+      if (atLimit(config, stats)) {
+        sendResponse({ config, stats, blocked: true });
+        return;
+      }
       const platform = message.platform || "unknown";
       const videoId = message.videoId || "";
 
@@ -197,6 +313,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       const nextStats = {
         ...stats,
         videosWatched: nextVideos,
+        lastView: message.viewId,
         switchesTimestamps: recentSwitches,
         cooldownUntil,
         platforms: nextPlatforms,
@@ -211,13 +328,18 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         cooldown_triggered: reason
       });
 
-      syncToBackend(); // fire-and-forget; ostaje u pendingEvents ako nema mreže
+      await syncToBackend();
       sendResponse({ config, stats: nextStats, cooldownReason: reason });
       return;
     }
 
     if (message.type === "RECORD_WATCH_TICK") {
-      const deltaSec = Math.max(0, Math.min(30, Number(message.seconds || 0)));
+      const remaining = config.dailyMinutesLimit * 60 - totals(stats).seconds;
+      const deltaSec = Math.max(0, Math.min(remaining, 30, Number(message.seconds || 0)));
+      if (!deltaSec || (atLimit(config, stats) && message.viewId !== stats.lastView)) {
+        sendResponse({ stats });
+        return;
+      }
       const nextStats = {
         ...stats,
         watchSeconds: stats.watchSeconds + deltaSec,
@@ -229,20 +351,18 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         platform: message.platform || "unknown",
         seconds_watched: deltaSec
       });
-      syncToBackend();
+      await syncToBackend();
       sendResponse({ stats: nextStats });
       return;
     }
 
     if (message.type === "RECORD_BLOCK_ATTEMPT") {
-      const isBlockedByDailyLimit =
-        stats.videosWatched >= config.dailyVideoLimit ||
-        stats.watchSeconds >= config.dailyMinutesLimit * 60;
+      const isBlockedByDailyLimit = atLimit(config, stats);
 
       const nextStats = {
         ...stats,
         postBlockAttempts: stats.postBlockAttempts + (isBlockedByDailyLimit ? 1 : 0),
-        bypassAttempts: stats.bypassAttempts + (message.isBypass ? 1 : 0),
+        bypassAttempts: stats.bypassAttempts + (isBlockedByDailyLimit ? 1 : 0),
         dirty: true
       };
 
@@ -250,9 +370,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       await enqueueEvent({
         event_type: isBlockedByDailyLimit ? "post_block_attempt" : "cooldown_attempt",
         platform: message.platform || "unknown",
-        bypass_attempt: Boolean(message.isBypass)
+        bypass_attempt: isBlockedByDailyLimit
       });
 
+      await syncToBackend();
       sendResponse({ stats: nextStats });
       return;
     }
@@ -262,7 +383,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       sendResponse(result);
       return;
     }
-  })();
+  }).catch(() => sendResponse({ error: "storage_error" }));
 
   return true; // asinkroni sendResponse
 });

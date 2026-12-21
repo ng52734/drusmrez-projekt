@@ -1,61 +1,14 @@
-const clubDay = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Zagreb", year: "numeric", month: "2-digit", day: "2-digit"
-});
-
-// Group playback is already persisted by Focus Club. Never send it to increment_usage.
-async function readClub(config) {
-    const headers = {
-        apikey: config.supabaseAnonKey,
-        Authorization: `Bearer ${config.accessToken}`
-    };
-    async function read(path) {
-        const response = await fetch(config.supabaseUrl + path, {
-            headers, cache: "no-store", signal: AbortSignal.timeout(5000)
-        });
-        if (!response.ok) throw new Error(String(response.status));
-        return response.json();
-    }
-
-    const user = await read("/auth/v1/user");
-    if (!user.id) throw new Error("401");
-    const now = new Date();
-    // Include the longest Zagreb calendar day, then exclude yesterday locally.
-    const query = new URLSearchParams({
-        select: "assignment_id,completed,watched_seconds,completed_at,updated_at",
-        user_id: "eq." + user.id,
-        updated_at: "gte." + new Date(now.getTime() - 25 * 3600000).toISOString()
-    });
-    const rows = await read("/rest/v1/video_watch_progress?" + query);
-    const today = clubDay.format(now);
-    const assignments = new Map();
-    for (const row of rows) {
-        if (clubDay.format(new Date(row.completed_at || row.updated_at)) !== today) continue;
-        const prior = assignments.get(row.assignment_id);
-        if (!prior || (row.completed && !prior.completed) ||
-            (row.completed === prior.completed && row.watched_seconds > prior.watched_seconds)) {
-            assignments.set(row.assignment_id, row);
-        }
-    }
-    let completed = 0;
-    let seconds = 0;
-    for (const row of assignments.values()) {
-        if (row.completed) completed++;
-        seconds += row.watched_seconds;
-    }
-    return { completed, seconds };
-}
-
 let refreshId = 0;
 async function load(fillSettings = true) {
     const id = ++refreshId;
     const res = await chrome.runtime.sendMessage({ type: "GET_STATUS" });
-    if (!res || id !== refreshId) return;
+    if (!res?.stats || id !== refreshId) return;
     const { config, stats } = res;
 
     document.getElementById("videos").textContent =
-        `${stats.videosWatched} / ${config.dailyVideoLimit}`;
+        String(stats.videosWatched);
     document.getElementById("time").textContent =
-        `${(stats.watchSeconds / 60).toFixed(1)} / ${config.dailyMinutesLimit} min`;
+        `${(stats.watchSeconds / 60).toFixed(1)} min`;
     document.getElementById("blocked").textContent = String(stats.postBlockAttempts);
 
     if (fillSettings) {
@@ -66,35 +19,30 @@ async function load(fillSettings = true) {
         document.getElementById("accessToken").value = config.accessToken || "";
     }
 
-    let club;
-    let message = "Za prikaz grupnih videa odaberi „Poveži Google račun”.";
-    if (config.accessToken) {
-        try {
-            club = await readClub(config);
-            message = "";
-        } catch (error) {
-            message = ["401", "403"].includes(error.message)
-                ? "Ponovno poveži Google račun za prikaz grupnih videa."
-                : "Podaci iz Focus Cluba trenutačno nisu dostupni.";
-        }
-    }
-    if (id !== refreshId) return;
-    document.getElementById("total").textContent = club ? stats.videosWatched + club.completed : "—";
-    document.getElementById("club").textContent = club?.completed ?? "—";
-    document.getElementById("clubTime").textContent = club
-        ? `${Math.floor(club.seconds / 60)} min ${club.seconds % 60} s` : "—";
-    document.getElementById("clubStatus").textContent = message;
+    const count = stats.videosWatched + (stats.clubVideos || 0);
+    const seconds = stats.watchSeconds + (stats.clubSeconds || 0);
+    const format = value => `${Math.floor(value / 60)} min ${value % 60} s`;
+    document.getElementById("total").textContent = `${count} / ${config.dailyVideoLimit}`;
+    document.getElementById("totalTime").textContent = `${format(seconds)} / ${config.dailyMinutesLimit} min`;
+    document.getElementById("club").textContent = stats.clubVideos ?? "—";
+    document.getElementById("clubTime").textContent = stats.clubSeconds == null ? "—" : format(stats.clubSeconds);
+    document.getElementById("clubStatus").textContent = res.error === "connect"
+        ? "Poveži Google račun za usklađivanje limita. Prikazani su lokalni podaci."
+        : res.error ? "Sinkronizacija nije uspjela. Prikazani su zadnji poznati podaci."
+        : count >= config.dailyVideoLimit || seconds >= config.dailyMinutesLimit * 60
+            ? "Dnevni limit je dosegnut." : "";
 }
 
 document.getElementById("saveBtn").addEventListener("click", async () => {
     const dailyVideoLimit = Math.max(1, Number(document.getElementById("videoLimit").value || 30));
     const dailyMinutesLimit = Math.max(1, Number(document.getElementById("minuteLimit").value || 25));
 
-    await chrome.runtime.sendMessage({
+    const result = await chrome.runtime.sendMessage({
         type: "UPDATE_CONFIG",
         payload: { dailyVideoLimit, dailyMinutesLimit }
     });
-    document.getElementById("status").textContent = "Limiti spremljeni.";
+    document.getElementById("status").textContent = !result?.ok ? "Provjeri unesene limite."
+        : result.error ? "Limiti spremljeni samo lokalno." : "Limiti spremljeni.";
     load();
 });
 

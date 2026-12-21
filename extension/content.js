@@ -1,6 +1,7 @@
 (() => {
     const OVERLAY_ID = "sg-blocker-overlay";
     let currentUrl = location.href;
+    let viewId;
     let lastCountedKey = "";
     let config = null;
     let stats = null;
@@ -48,7 +49,7 @@
             document.documentElement.appendChild(el);
         }
 
-        const watchedMin = (stats.watchSeconds / 60).toFixed(1);
+        const watchedMin = ((stats.watchSeconds + (stats.clubSeconds || 0)) / 60).toFixed(1);
         const title =
             mode === "daily_limit"
                 ? "Dnevni limit je dosegnut"
@@ -56,7 +57,7 @@
 
         const subtitle =
             mode === "daily_limit"
-                ? `Pogledano: ${stats.videosWatched}/${config.dailyVideoLimit} videa · ${watchedMin}/${config.dailyMinutesLimit} min.`
+                ? `Ukupno: ${stats.videosWatched + (stats.clubVideos || 0)}/${config.dailyVideoLimit} videa · ${watchedMin}/${config.dailyMinutesLimit} min.`
                 : `Prebrzo mijenjanje videa ili ciklički cooldown. Nastavak za ${remainingSeconds}s.`;
 
         const dashboardUrl = config.pwaUrl || "#";
@@ -92,14 +93,17 @@
     }
 
     function evaluateLockState() {
+        if (!detectPlatform()) return removeOverlay();
         if (!config || !stats) return;
         const now = Date.now();
         const limitSeconds = config.dailyMinutesLimit * 60;
 
-        if (
-            stats.videosWatched >= config.dailyVideoLimit ||
-            stats.watchSeconds >= limitSeconds
-        ) {
+        const videos = stats.videosWatched + (stats.clubVideos || 0);
+        const currentAllowed = viewId && stats.lastView === viewId && videos === config.dailyVideoLimit;
+        if ((!currentAllowed && videos >= config.dailyVideoLimit) ||
+            stats.watchSeconds + (stats.clubSeconds || 0) >= limitSeconds) {
+            clearInterval(overlayTimer);
+            overlayTimer = null;
             renderOverlay("daily_limit", 0);
             return;
         }
@@ -125,7 +129,7 @@
 
     async function refreshStatus() {
         const res = await chrome.runtime.sendMessage({ type: "GET_STATUS" });
-        if (!res) return;
+        if (!res?.stats) return;
         config = res.config;
         stats = res.stats;
         evaluateLockState();
@@ -134,6 +138,8 @@
     async function onRouteChange() {
         const platform = detectPlatform();
         if (!platform) {
+            viewId = null;
+            lastCountedKey = "";
             removeOverlay();
             return;
         }
@@ -144,14 +150,17 @@
             return;
         }
         lastCountedKey = key;
+        const requestId = crypto.randomUUID();
+        viewId = requestId;
+        evaluateLockState();
 
         const res = await chrome.runtime.sendMessage({
             type: "RECORD_VIDEO_VIEW",
             platform,
-            videoId: key
+            viewId, videoId: key
         });
 
-        if (res) {
+        if (res?.stats && viewId === requestId) {
             config = res.config;
             stats = res.stats;
             evaluateLockState();
@@ -168,8 +177,9 @@
                 return;
             }
 
+            if (![...document.querySelectorAll("video")].some(v => !v.paused && !v.ended)) return;
             const res = await chrome.runtime.sendMessage({
-                type: "RECORD_WATCH_TICK",
+                type: "RECORD_WATCH_TICK", viewId,
                 seconds: 5
             });
             if (res && res.stats) {
@@ -212,8 +222,10 @@
     });
 
     (async () => {
-        await refreshStatus();
-        await onRouteChange();
+        if (detectPlatform()) await onRouteChange();
         startWatchTimer();
+        setInterval(() => {
+            if (detectPlatform() && !document.hidden) refreshStatus();
+        }, 15000);
     })();
 })();

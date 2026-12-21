@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider.jsx';
 import DailyVideoPlayer from '../components/DailyVideoPlayer.jsx';
 import SectionHeading from '../components/SectionHeading.jsx';
 import { supabase } from '../lib/supabase.js';
+import { useDailyLimit } from '../lib/useDailyLimit.js';
 import { mergeProgress } from '../lib/videoProgress.js';
 
 function getTodayDate() {
@@ -77,6 +78,7 @@ export default function DailyVideoPage({
     const myProgress = watchProgress.find(row =>
         row.assignment_id === assignment?.id && row.user_id === user?.id
     );
+    const { limit, confirmStart } = useDailyLimit(user?.id, assignment?.id, myProgress);
     const canParticipate = myProgress?.completed === true;
     const [loadingProgress, setLoadingProgress] = useState(false);
     const [progressError, setProgressError] = useState('');
@@ -708,27 +710,42 @@ export default function DailyVideoPage({
                         </p>
                     )}
 
-                    <DailyVideoPlayer
-                        key={`${assignment.id}-${user?.id}`}
-                        assignment={assignment}
-                        userId={user?.id}
-                        progress={myProgress}
-                        onProgress={row => setWatchProgress(previous => mergeProgress(previous, row))}
-                    />
-                    {!canParticipate && assignment.status !== 'completed' && (
-                        <p className="fc-footnote">
-                            Watch to the end on this page to vote and comment.
-                            Watching on YouTube won't update your progress.
+                    {!limit ? (
+                        <p role="status">{limit === null
+                            ? 'Could not check your daily limit. Retrying shortly.'
+                            : 'Checking your daily limit…'}</p>
+                    ) : limit.blocked ? (
+                        <p role="status" className="fc-footnote">
+                            Daily limit reached. Focus Club, Shorts and Reels share a limit
+                            that resets at midnight (Europe/Zagreb).
                         </p>
-                    )}
+                    ) : (
+                        <>
+                            <DailyVideoPlayer
+                                key={`${assignment.id}-${user?.id}`}
+                                assignment={assignment}
+                                userId={user?.id}
+                                maxSeconds={limit.maxSeconds}
+                                confirmStart={confirmStart}
+                                progress={myProgress}
+                                onProgress={row => setWatchProgress(previous => mergeProgress(previous, row))}
+                            />
+                            {!canParticipate && assignment.status !== 'completed' && (
+                                <p className="fc-footnote">
+                                    Watch to the end on this page to vote and comment.
+                                    Watching on YouTube won't update your progress.
+                                </p>
+                            )}
 
-                    <a
-                        href={assignment.url}
-                        target="_blank"
-                        rel="noreferrer"
-                    >
-                        Open on YouTube
-                    </a>
+                            <a
+                                href={assignment.url}
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                Open on YouTube
+                            </a>
+                        </>
+                    )}
                 </section>
             ) : (
                 <section className="fc-panel">

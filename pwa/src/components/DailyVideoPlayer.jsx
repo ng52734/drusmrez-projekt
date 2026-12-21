@@ -32,7 +32,7 @@ function loadYouTube() {
     return apiPromise;
 }
 
-export default function DailyVideoPlayer({ assignment, userId, progress, onProgress }) {
+export default function DailyVideoPlayer({ assignment, userId, progress, maxSeconds, confirmStart, onProgress }) {
     const container = useRef(null);
     const writerRef = useRef(null);
     const [playerError, setPlayerError] = useState(false);
@@ -40,6 +40,8 @@ export default function DailyVideoPlayer({ assignment, userId, progress, onProgr
     const [saveError, setSaveError] = useState('');
     const [skipped, setSkipped] = useState(false);
     const { id, title, status, youtube_video_id: videoId, duration_sec: assignedDuration } = assignment;
+    const readBudget = useEffectEvent(() => maxSeconds);
+    const checkStart = useEffectEvent(() => confirmStart());
     const readProgress = useEffectEvent(() => progress);
     const notify = useEffectEvent(row => onProgress(row));
 
@@ -57,6 +59,10 @@ export default function DailyVideoPlayer({ assignment, userId, progress, onProgr
 
         const writer = createProgressWriter(
             async checkpoint => {
+                if (checkpoint.seconds === 0 && (!await checkStart() || cancelled)) {
+                    if (!cancelled) player.pauseVideo();
+                    throw new Error('Daily limit reached');
+                }
                 const { data, error } = await supabase.rpc('save_daily_video_progress', {
                     p_assignment_id: id,
                     p_watched_seconds: checkpoint.seconds,
@@ -104,6 +110,13 @@ export default function DailyVideoPlayer({ assignment, userId, progress, onProgr
                 saved: saved?.watched_seconds,
             });
             if (!checkpoint) return;
+            const budget = readBudget();
+            const timeUp = checkpoint.seconds >= budget;
+            if (timeUp && budget < checkpoint.total) {
+                checkpoint.seconds = budget;
+                checkpoint.finished = false;
+                force = true;
+            }
             if (ended) setSkipped(!checkpoint.finished);
             if (lastSent < 0) {
                 if (!playing && !ended) return;
@@ -119,8 +132,8 @@ export default function DailyVideoPlayer({ assignment, userId, progress, onProgr
                     setSkipped(false);
                 }
                 writer.save(checkpoint);
-                // Let the last frames play naturally. Only pause an automatic replay.
-                if (checkpoint.finished && playing && position <= 1 && checkpoint.total > 1) {
+                // Let the last frames play naturally unless time runs out.
+                if (playing && (timeUp || (checkpoint.finished && position <= 1 && checkpoint.total > 1))) {
                     player.pauseVideo();
                 }
             }
