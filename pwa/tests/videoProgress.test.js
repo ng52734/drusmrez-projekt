@@ -11,14 +11,38 @@ function player() {
 
 const ended = { playing: false, ended: true };
 
-test('a 22-second video requires the end event even at the last frame', () => {
+test('continuous playback reaching the last frame finishes even without ENDED', () => {
     const sample = player();
-    for (let t = 0; t <= 22; t += 0.5) {
+    for (let t = 0; t < 22; t += 0.5) {
         const checkpoint = sample(t, t);
         assert.equal(checkpoint.finished, false);
         assert.equal(checkpoint.seconds, Math.min(21, Math.floor(t)));
     }
-    assert.deepEqual(sample(22, 22, ended), { seconds: 22, total: 22, finished: true });
+    assert.deepEqual(sample(22, 22), { seconds: 22, total: 22, finished: true });
+});
+
+test('a loop across the last sample finishes even if duration temporarily disappears', () => {
+    const sample = player();
+    sample(0, 0);
+    sample(21.3, 21.3, { rate: 2 });
+    assert.deepEqual(sample(0.3, 21.8, { duration: 0 }),
+        { seconds: 22, total: 22, finished: true });
+});
+
+test('a final pause at the actual duration completes, but rounded display time alone does not', () => {
+    const sample = player();
+    sample(0, 0);
+    assert.equal(sample(22, 22, { duration: 22.7 }).finished, false);
+    assert.equal(sample(22.68, 22.68, { duration: 22.7, playing: false }).finished, true);
+});
+
+test('seeking to the last frame and looping cannot finish an unwatched section', () => {
+    const sample = player();
+    sample(0, 0);
+    sample(4, 4);
+    assert.equal(sample(22, 4.1).finished, false);
+    assert.equal(sample(0, 4.2).finished, false);
+    assert.equal(sample(0, 5, ended).finished, false);
 });
 
 test('a seek to the end or across a pause cannot finish the video', () => {

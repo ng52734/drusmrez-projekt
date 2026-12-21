@@ -52,6 +52,7 @@ export default function DailyVideoPlayer({ assignment, userId, progress, onProgr
         let lastSent = -1;
         let playing = false;
         let ready = false;
+        let finishQueued = false;
 
         const writer = createProgressWriter(
             async checkpoint => {
@@ -82,7 +83,7 @@ export default function DailyVideoPlayer({ assignment, userId, progress, onProgr
         writerRef.current = writer;
 
         function sample(ended = false, force = false) {
-            if (!ready || cancelled || status === 'completed') return;
+            if (!ready || cancelled || finishQueued || status === 'completed') return;
             const saved = readProgress();
             if (saved?.completed) return;
             const checkpoint = track({
@@ -104,7 +105,13 @@ export default function DailyVideoPlayer({ assignment, userId, progress, onProgr
             if (checkpoint.finished || checkpoint.seconds - lastSent >= 5 ||
                 (force && checkpoint.seconds > lastSent)) {
                 lastSent = checkpoint.seconds;
+                if (checkpoint.finished) {
+                    finishQueued = true;
+                    clearInterval(timer);
+                    setSkipped(false);
+                }
                 writer.save(checkpoint);
+                if (checkpoint.finished && playing) player.pauseVideo();
             }
         }
 
@@ -113,13 +120,13 @@ export default function DailyVideoPlayer({ assignment, userId, progress, onProgr
         }
 
         function onStateChange(event) {
-            if (cancelled || !ready) return;
+            if (cancelled || !ready || finishQueued) return;
             const state = window.YT.PlayerState;
             playing = event.data === state.PLAYING;
             if (playing) setSkipped(false);
             clearInterval(timer);
             sample(event.data === state.ENDED, !playing);
-            if (playing) timer = setInterval(sample, 500);
+            if (playing && !finishQueued) timer = setInterval(sample, 500);
         }
 
         loadYouTube().then(YT => {
@@ -129,7 +136,7 @@ export default function DailyVideoPlayer({ assignment, userId, progress, onProgr
             iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
             iframe.allowFullscreen = true;
             const params = new URLSearchParams({
-                enablejsapi: '1', playsinline: '1', origin: window.location.origin,
+                enablejsapi: '1', playsinline: '1', loop: '0', origin: window.location.origin,
             });
             iframe.src = 'https://www.youtube-nocookie.com/embed/' +
                 encodeURIComponent(videoId) + '?' + params;
