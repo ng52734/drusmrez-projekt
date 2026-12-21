@@ -1,10 +1,11 @@
 
 import { useEffect, useState } from 'react';
 import SectionHeading from '../components/SectionHeading.jsx';
+import WeeklyStats from '../components/WeeklyStats.jsx';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { supabase } from '../lib/supabase.js';
 
-export default function ProfilePage() {
+export default function ProfilePage({ stats, groupCount }) {
     const { user, profile, signOut, refreshProfile } = useAuth();
 
     const [signOutError, setSignOutError] = useState('');
@@ -17,13 +18,6 @@ export default function ProfilePage() {
     const [savingProfile, setSavingProfile] = useState(false);
     const [profileMessage, setProfileMessage] = useState('');
     const [profileError, setProfileError] = useState('');
-    const [stats, setStats] = useState({
-    videosWatched: 0,
-    focusedSeconds: 0,
-    groupsCount: 0
-    });
-    const [statsLoading, setStatsLoading] = useState(true);
-
     useEffect(() => {
         setUsername(profile?.username || '');
     }, [profile]);
@@ -32,58 +26,6 @@ export default function ProfilePage() {
         setDisplayNameInput(profile?.display_name || '');
         setBio(profile?.bio || '');
     }, [profile]);
-
-    useEffect(() => {
-        let cancelled = false;
-
-        async function loadStats() {
-            if (!user?.id) return;
-
-            setStatsLoading(true);
-
-            try {
-                const [usageResult, groupsResult] = await Promise.all([
-                    supabase
-                        .from('daily_usage')
-                        .select('videos_watched, seconds_watched')
-                        .eq('user_id', user.id),
-
-                    supabase
-                        .from('group_members')
-                        .select('id', { count: 'exact', head: true })
-                        .eq('user_id', user.id)
-                ]);
-
-                if (usageResult.error) throw usageResult.error;
-                if (groupsResult.error) throw groupsResult.error;
-
-                const totals = (usageResult.data || []).reduce(
-                    (result, day) => ({
-                        videosWatched: result.videosWatched + (day.videos_watched || 0),
-                        focusedSeconds: result.focusedSeconds + (day.seconds_watched || 0)
-                    }),
-                    { videosWatched: 0, focusedSeconds: 0 }
-                );
-
-                if (!cancelled) {
-                    setStats({
-                        ...totals,
-                        groupsCount: groupsResult.count || 0
-                    });
-                }
-            } catch (error) {
-                console.error('Could not load profile statistics:', error);
-            } finally {
-                if (!cancelled) setStatsLoading(false);
-            }
-        }
-
-        loadStats();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [user?.id]);
 
     const displayName =
         profile?.display_name ||
@@ -217,26 +159,9 @@ export default function ProfilePage() {
                 <p>{user?.email}</p>
                 <p>Member since {memberSince}</p>
 
-                <div className="fc-profile-stats">
-                    <span>
-                        <b>{statsLoading ? '...' : stats.videosWatched}</b>
-                        Videos watched
-                    </span>
+                {groupCount != null && <p>{groupCount} {groupCount === 1 ? 'group' : 'groups'}</p>}
 
-                    <span>
-                        <b>
-                            {statsLoading
-                                ? '...'
-                                : (stats.focusedSeconds / 3600).toFixed(1) + 'h'}
-                        </b>
-                        Focused time
-                    </span>
-
-                    <span>
-                        <b>{statsLoading ? '...' : stats.groupsCount}</b>
-                        Groups
-                    </span>
-                </div>
+                <WeeklyStats stats={stats} />
                 <div className="fc-profile-settings">
                     <h3>Edit your profile</h3>
 
@@ -372,10 +297,6 @@ export default function ProfilePage() {
                         </b>
                     </div>
                 </div>
-
-                <p className="fc-footnote">
-                    Your activity statistics are calculated from your recorded usage.
-                </p>
 
                 <button
                     className="fc-button fc-logout-button"

@@ -2,32 +2,26 @@
 import SectionHeading from '../components/SectionHeading.jsx';
 import TaskList from '../components/TaskList.jsx';
 
-export default function TasksPage({
-    tasks,
-    onToggleTask
-}) {
-    const done = tasks.filter(task => task.completed).length;
-    const allDone = tasks.length > 0 && done === tasks.length;
+export default function TasksPage({ tasks, onOpenVideo }) {
+    const done = tasks?.filter(task => task.completed).length;
+    const allDone = tasks?.length > 0 && done === tasks.length;
 
     return (
         <div className="fc-narrow">
             <SectionHeading
                 title="Daily Tasks"
-                subtitle="Small actions that make your group experience better."
+                subtitle="Tasks are checked off automatically. Earn points once per task each day."
             />
 
             <div className="fc-panel">
-                <b>
-                    {done} of {tasks.length} completed
-                </b>
-
-                <div className="fc-progress">
-                    <span
-                        style={{
-                            width: `${tasks.length ? done / tasks.length * 100 : 0}%`
-                        }}
-                    />
-                </div>
+                {tasks?.length > 0 && (
+                    <>
+                        <b>{done} of {tasks.length} completed</b>
+                        <div className="fc-progress">
+                            <span style={{ width: `${100 * done / tasks.length}%` }} />
+                        </div>
+                    </>
+                )}
 
                 {allDone && (
                     <p className="fc-tasks-complete">
@@ -35,14 +29,14 @@ export default function TasksPage({
                     </p>
                 )}
 
-                <TaskList
-                    tasks={tasks}
-                    onToggle={onToggleTask}
-                />
+                <TaskList tasks={tasks} />
+                {tasks?.length > 0 && !allDone && (
+                    <button className="fc-text-button" onClick={onOpenVideo}>Open Daily Video →</button>
+                )}
             </div>
 
             <p className="fc-footnote">
-                Your tasks refresh daily. There's no rush — take them one at a time.
+                Tasks reset at midnight in Zagreb. Your earned points carry over.
             </p>
         </div>
     );

@@ -2,7 +2,7 @@
 import SectionHeading from '../components/SectionHeading.jsx';
 import { rewards } from '../data/sampleData.js';
 
-export default function RewardsPage({ points = 0 }) {
+export default function RewardsPage({ points }) {
     return (
         <>
             <SectionHeading
@@ -17,7 +17,8 @@ export default function RewardsPage({ points = 0 }) {
                 color: 'var(--fc-text)',
                 fontWeight: 600
             }}>
-                {points.toLocaleString()} points
+                {points === undefined ? 'Loading points...' : points === null
+                    ? 'Points unavailable' : `${points.toLocaleString()} points`}
             </h2>
                 <p className="fc-footnote">
                     Earn points by completing your daily tasks.

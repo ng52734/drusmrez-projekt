@@ -21,6 +21,7 @@ import {
 import { supabase } from './lib/supabase.js';
 import { zagrebDate } from './lib/homeMetrics.js';
 import { useGroupVideos, useWeeklyStats } from './lib/useHomeMetrics.js';
+import { useDailyTasks } from './lib/useDailyTasks.js';
 
 export default function App() {
     const { user, profile,  loading, signInWithGoogle, signOut } = useAuth();
@@ -56,7 +57,6 @@ export default function App() {
         return validPages.includes(page) ? page : 'home';
     });
 
-    const [tasks, setTasks] = useState([]);
     const [selectedGroup, setSelectedGroup] = useState(null);
     const [showVideo, setShowVideo] = useState(false);
     const [homeVideoGroupId, setHomeVideoGroupId] = useState('');
@@ -65,15 +65,16 @@ export default function App() {
 
     const [memberActionLoading, setMemberActionLoading] = useState('');
 
-    const [points, setPoints] = useState(0);
-    const [pointsRefreshKey, setPointsRefreshKey] = useState(0);
-    const [taskDateKey, setTaskDateKey] = useState(0);
-    const today = zagrebDate();
+    const [today, setToday] = useState(() => zagrebDate());
     const showCards = activePage === 'home' || (activePage === 'groups' && !selectedGroup);
     const overview = useGroupVideos(
         groups, showCards && !groupsLoading ? user?.id : null, today
     );
-    const stats = useWeeklyStats(activePage === 'home' ? user?.id : null, today);
+    const showStats = activePage === 'home' || activePage === 'profile';
+    const stats = useWeeklyStats(showStats ? user?.id : null, today);
+    const showTasks = ['home', 'tasks', 'rewards'].includes(activePage);
+    const daily = useDailyTasks(showTasks ? user?.id : null, today);
+    const tasks = daily === null ? null : daily?.tasks;
 
     // Share the logged-in Supabase session with the extension when requested.
     useEffect(() => {
@@ -97,132 +98,18 @@ export default function App() {
     }, [user?.id]);
 
 
-    // Load today's shared tasks and this user's completion status
+    // Also refresh the day when a sleeping tab returns after midnight.
     useEffect(() => {
-        let cancelled = false;
-
-        async function loadDailyTasks() {
-            if (!user?.id) {
-                setTasks([]);
-                return;
-            }
-
-            try {
-                // Use the user's local calendar date
-                const today = new Intl.DateTimeFormat('en-CA', {
-                    timeZone: 'Europe/Zagreb',
-                    year: 'numeric',
-                    month: '2-digit',
-                    day: '2-digit'
-                }).format(new Date());
-
-                const { data: taskData, error: taskError } = await supabase
-                    .from('daily_tasks')
-                    .select('id, title, description, reward_points')
-                    .eq('task_date', today)
-                    .order('created_at', { ascending: true });
-
-                if (taskError) throw taskError;
-
-                const { data: completionData, error: completionError } =
-                    await supabase
-                        .from('user_daily_tasks')
-                        .select('task_id')
-                        .eq('user_id', user.id);
-
-                if (completionError) throw completionError;
-
-                if (cancelled) return;
-
-                const completedIds = new Set(
-                    (completionData || []).map(item => item.task_id)
-                );
-
-                setTasks(
-                    (taskData || []).map(task => ({
-                        id: task.id,
-                        title: task.title,
-                        description: task.description || '',
-                        rewardPoints: task.reward_points,
-                        completed: completedIds.has(task.id)
-                    }))
-                );
-            } catch (error) {
-                console.error('Daily tasks loading error:', error);
-            }
+        function refreshDay() {
+            if (!document.hidden) setToday(zagrebDate());
         }
-
-        loadDailyTasks();
-
+        const interval = setInterval(refreshDay, 30000);
+        document.addEventListener('visibilitychange', refreshDay);
         return () => {
-            cancelled = true;
+            clearInterval(interval);
+            document.removeEventListener('visibilitychange', refreshDay);
         };
-    }, [user?.id, taskDateKey]);
-
-    // Refresh daily tasks, videos and group curators at midnight in Croatia
-    useEffect(() => {
-        const getCroatiaDate = () =>
-            new Intl.DateTimeFormat('en-CA', {
-                timeZone: 'Europe/Zagreb',
-                year: 'numeric',
-                month: '2-digit',
-                day: '2-digit'
-            }).format(new Date());
-
-        let currentDate = getCroatiaDate();
-
-        const interval = setInterval(() => {
-            const newDate = getCroatiaDate();
-
-            if (newDate !== currentDate) {
-                currentDate = newDate;
-                setTaskDateKey(previous => previous + 1);
-            }
-        }, 30000);
-
-        return () => clearInterval(interval);
     }, []);
-
-        // Load the user's total earned points
-    useEffect(() => {
-        let cancelled = false;
-
-        async function loadPoints() {
-            if (!user?.id) {
-                setPoints(0);
-                return;
-            }
-
-            try {
-                const { data, error } = await supabase
-                    .from('user_daily_tasks')
-                    .select('task_id, daily_tasks(reward_points)')
-                    .eq('user_id', user.id);
-
-                if (error) throw error;
-
-                const total = (data || []).reduce((sum, item) => {
-                    const task = Array.isArray(item.daily_tasks)
-                        ? item.daily_tasks[0]
-                        : item.daily_tasks;
-
-                    return sum + (task?.reward_points || 0);
-                }, 0);
-
-                if (!cancelled) {
-                    setPoints(total);
-                }
-            } catch (error) {
-                console.error('Points loading error:', error);
-            }
-        }
-
-        loadPoints();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [user?.id, pointsRefreshKey, taskDateKey]);
 
     // Load groups
     useEffect(() => {
@@ -316,7 +203,7 @@ export default function App() {
         return () => {
             cancelled = true;
         };
-    }, [user?.id, groupsRefreshKey, taskDateKey]);
+    }, [user?.id, groupsRefreshKey, today]);
 
 
     useEffect(() => {
@@ -730,57 +617,6 @@ export default function App() {
         }
     }
 
-    // Save daily task completion in Supabase
-    async function toggleTask(id) {
-        const task = tasks.find(item => item.id === id);
-
-        if (!task || !user?.id) return;
-
-        const newCompleted = !task.completed;
-
-        // Update the screen immediately
-        setTasks(current =>
-            current.map(item =>
-                item.id === id
-                    ? { ...item, completed: newCompleted }
-                    : item
-            )
-        );
-
-        try {
-            if (newCompleted) {
-                const { error } = await supabase
-                    .from('user_daily_tasks')
-                    .insert({
-                        user_id: user.id,
-                        task_id: id
-                    });
-
-                if (error) throw error;
-            } else {
-                const { error } = await supabase
-                    .from('user_daily_tasks')
-                    .delete()
-                    .eq('user_id', user.id)
-                    .eq('task_id', id);
-
-                if (error) throw error;
-            }
-            setPointsRefreshKey(previous => previous + 1);
-        } catch (error) {
-            console.error('Task update error:', error);
-
-            // Restore the previous state if saving failed
-            setTasks(current =>
-                current.map(item =>
-                    item.id === id
-                        ? { ...item, completed: task.completed }
-                        : item
-                )
-            );
-        }
-    }
-
     // Navigation
     const openGroup = group => {
         setSelectedGroup(group);
@@ -858,7 +694,6 @@ export default function App() {
                 videoState={groupsError ? 'error' : overview.state}
                 groups={overview.cards}
                 tasks={tasks}
-                onToggleTask={toggleTask}
                 onOpenGroup={openGroup}
                 onNavigate={goTo}
                 onWatch={() => {
@@ -907,14 +742,14 @@ export default function App() {
     } else if (activePage === 'video') {
         page = (
             <DailyVideoPage
-                key={taskDateKey}
+                key={today}
                 groups={groups}
                 groupsLoading={groupsLoading}
                 initialGroupId={homeVideoGroupId}
             />
         );
     } else if (activePage === 'tasks') {
-        page = <TasksPage tasks={tasks} onToggleTask={toggleTask} />;
+        page = <TasksPage tasks={tasks} onOpenVideo={() => goTo('video')} />;
     } else if (activePage === 'leaderboard') {
         page = (
             <LeaderboardPage
@@ -923,9 +758,14 @@ export default function App() {
             />
         );
     } else if (activePage === 'rewards') {
-        page = <RewardsPage points={points} />;
+        page = <RewardsPage points={daily === null ? null : daily?.points} />;
     } else {
-        page = <ProfilePage />;
+        page = (
+            <ProfilePage
+                stats={stats}
+                groupCount={groupsLoading || groupsError ? null : groups.length}
+            />
+        );
     }
 
     return (

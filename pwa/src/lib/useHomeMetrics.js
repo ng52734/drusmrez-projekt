@@ -4,7 +4,7 @@ import { summarizeGroups, summarizeWeek } from './homeMetrics.js';
 
 // Keep the previous display during background refreshes, but never reuse a
 // snapshot from another account, date or group list.
-function useVisibleQuery(query) {
+export function useVisibleQuery(query) {
     const [snapshot, setSnapshot] = useState(null);
     useEffect(() => {
         if (!query) return;
@@ -18,7 +18,7 @@ function useVisibleQuery(query) {
                 if (!disposed) setSnapshot({ query, data });
             } catch (error) {
                 if (!disposed) {
-                    console.error('Could not load video statistics:', error);
+                    console.error('Could not refresh activity:', error);
                     setSnapshot({ query, data: null });
                 }
             } finally {

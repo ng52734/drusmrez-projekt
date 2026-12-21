@@ -3,6 +3,7 @@ import SectionHeading from '../components/SectionHeading.jsx';
 import GroupCard from '../components/GroupCard.jsx';
 import TaskList from '../components/TaskList.jsx';
 import DailyVideoCard from '../components/DailyVideoCard.jsx';
+import WeeklyStats from '../components/WeeklyStats.jsx';
 
 export default function HomePage({
     displayName = 'there',
@@ -11,7 +12,6 @@ export default function HomePage({
     videoState,
     groups,
     tasks,
-    onToggleTask,
     onOpenGroup,
     onNavigate,
     onWatch
@@ -78,51 +78,15 @@ export default function HomePage({
                 <section className="fc-section">
                     <SectionHeading
                         title="Daily tasks"
-                        subtitle="A few small actions for today"
+                        subtitle="Updated automatically as you participate"
                         action="See all"
                         onAction={() => onNavigate('tasks')}
                     />
 
-                    <TaskList
-                        tasks={tasks}
-                        onToggle={onToggleTask}
-                        compact
-                    />
+                    <TaskList tasks={tasks} compact />
                 </section>
 
-                <section className="fc-section">
-                    <SectionHeading
-                        title="Your week"
-                        subtitle="Last 7 days · Group videos and ScrollGuard"
-                    />
-
-                    {stats === undefined ? (
-                        <p role="status">Loading your week...</p>
-                    ) : stats === null ? (
-                        <p role="alert">Couldn't load your activity. Retrying shortly.</p>
-                    ) : (
-                        <>
-                            <div className="fc-stats-grid">
-                                <div>
-                                    <b>{stats.watchedTime}</b>
-                                    <span>Watch time</span>
-                                </div>
-                                <div>
-                                    <b>{stats.videosWatched}</b>
-                                    <span>Videos watched</span>
-                                </div>
-                                <div>
-                                    <b>{stats.currentStreak} {stats.currentStreak === 1 ? 'day' : 'days'}</b>
-                                    <span>Current streak</span>
-                                </div>
-                            </div>
-                            <p className="fc-footnote">
-                                Each completed group video and each Short or Reel opened in
-                                ScrollGuard counts once. Your streak counts consecutive active days.
-                            </p>
-                        </>
-                    )}
-                </section>
+                <WeeklyStats stats={stats} />
             </div>
         </>
     );
