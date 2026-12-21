@@ -39,13 +39,13 @@ export default function DailyVideoPlayer({ assignment, userId, progress, onProgr
     const [attempt, setAttempt] = useState(0);
     const [saveError, setSaveError] = useState('');
     const [skipped, setSkipped] = useState(false);
-    const { id, title, status, youtube_video_id: videoId } = assignment;
+    const { id, title, status, youtube_video_id: videoId, duration_sec: assignedDuration } = assignment;
     const readProgress = useEffectEvent(() => progress);
     const notify = useEffectEvent(row => onProgress(row));
 
     useEffect(() => {
         const parent = container.current;
-        const track = createVideoProgress();
+        const track = createVideoProgress(assignedDuration);
         let cancelled = false;
         let player;
         let timer;
@@ -53,6 +53,7 @@ export default function DailyVideoPlayer({ assignment, userId, progress, onProgr
         let playing = false;
         let ready = false;
         let finishQueued = false;
+        let retryTimer;
 
         const writer = createProgressWriter(
             async checkpoint => {
@@ -74,6 +75,12 @@ export default function DailyVideoPlayer({ assignment, userId, progress, onProgr
                 notify(row);
             },
             error => {
+                // A pause checkpoint can reach the database just before ENDED.
+                // Retry the final write once after the server's speed check catches up.
+                if (finishQueued && error.message === 'Playback advanced too quickly' && !retryTimer) {
+                    retryTimer = setTimeout(() => writer.retry(), 1000);
+                    return;
+                }
                 console.error('Could not save daily video progress:', error.message);
                 setSaveError(error.message === 'Player duration differs from assigned duration'
                     ? 'The assigned duration does not match the video. Ask your curator to check it.'
@@ -86,8 +93,9 @@ export default function DailyVideoPlayer({ assignment, userId, progress, onProgr
             if (!ready || cancelled || finishQueued || status === 'completed') return;
             const saved = readProgress();
             if (saved?.completed) return;
+            const position = player.getCurrentTime();
             const checkpoint = track({
-                position: player.getCurrentTime(),
+                position,
                 duration: player.getDuration(),
                 rate: player.getPlaybackRate(),
                 playing: playing && !document.hidden,
@@ -111,7 +119,10 @@ export default function DailyVideoPlayer({ assignment, userId, progress, onProgr
                     setSkipped(false);
                 }
                 writer.save(checkpoint);
-                if (checkpoint.finished && playing) player.pauseVideo();
+                // Let the last frames play naturally. Only pause an automatic replay.
+                if (checkpoint.finished && playing && position <= 1 && checkpoint.total > 1) {
+                    player.pauseVideo();
+                }
             }
         }
 
@@ -126,7 +137,9 @@ export default function DailyVideoPlayer({ assignment, userId, progress, onProgr
             if (playing) setSkipped(false);
             clearInterval(timer);
             sample(event.data === state.ENDED, !playing);
-            if (playing && !finishQueued) timer = setInterval(sample, 500);
+            if (playing && !finishQueued) {
+                timer = setInterval(() => sample(player.getPlayerState() === state.ENDED), 500);
+            }
         }
 
         loadYouTube().then(YT => {
@@ -164,12 +177,13 @@ export default function DailyVideoPlayer({ assignment, userId, progress, onProgr
             cancelled = true;
             document.removeEventListener('visibilitychange', onVisibilityChange);
             clearInterval(timer);
+            clearTimeout(retryTimer);
             writer.stop();
             writerRef.current = null;
             player?.destroy();
             parent.replaceChildren();
         };
-    }, [id, videoId, title, status, userId, attempt]);
+    }, [id, videoId, title, status, assignedDuration, userId, attempt]);
 
     return (
         <>
