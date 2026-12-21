@@ -1,0 +1,76 @@
+===== tests/dailyTasks.test.js =====
+✔ Home and Daily Tasks display the same read-only completion and reward (82.208221ms)
+✔ only a fully completed list shows the success message (9.658208ms)
+✔ daily tasks distinguish loading from query failure (6.948734ms)
+✔ loading and query failures are distinct from a confirmed zero balance (55.224713ms)
+✔ Home distinguishes waiting for all picks from waiting for the remaining groups (26.830676ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 531.074941
+===== tests/homeMetrics.test.js =====
+✔ one completed 43-second group video gives a one-day streak without ScrollGuard (10.901617ms)
+✔ the two sources add views and seconds but count a shared day once (1.051165ms)
+✔ partial playback adds time, but no view or streak until completion (1.326513ms)
+✔ seven-day totals exclude old and future data while the streak can exceed seven days (3.036941ms)
+✔ Zagreb midnight respects winter and summer offsets (1.153178ms)
+✔ the group card remains at 50% after the current viewer finishes (2.604433ms)
+✔ a group without a pick prevents all-complete even after watching every available video (1.255034ms)
+✔ all-complete requires a watched active pick in every group (1.388841ms)
+✔ completed and pending groups have separate counts and the pick matches its card (2.275435ms)
+✔ no video, a cancelled video and a video with zero completions are distinct (2.137583ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 77.916146
+===== tests/scrollGuardPopup.test.js =====
+✔ two group starts consume two slots, allow resuming the second and block the third (6.788997ms)
+✔ one Short and one group video reach the same count and time budgets (0.926623ms)
+✔ popup counts a started assignment once across checkpoints and filters yesterday (52.169099ms)
+✔ two group videos block the next Short or Reel without posting a view (17.190471ms)
+✔ only the final allowed Short can play when concurrent tabs compete for one slot (12.334328ms)
+✔ saving limits updates the linked profile and stops at the remaining shared time (14.101225ms)
+✔ missing or expired login leaves local limits visible and asks for reconnection (20.064547ms)
+✔ connect and logout use the same button, sign out the current session and isolate pending usage (47.546425ms)
+✔ a closed app handles pending logout once, without signing out a different account (22.375168ms)
+✔ failed remote revocation still clears an expired connection locally (23.081133ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 247.5106
+===== tests/videoProgress.test.js =====
+✔ YouTube ENDED at 26/28 completes even when the last timestamp is stale or resets (23.909284ms)
+✔ a pause, seek or saved timestamp alone cannot finish 26/28 (1.671509ms)
+✔ a brief duration drop cannot stop a 28s video at 26s (1.116704ms)
+✔ a 26s player with 28s assigned can save from start to actual ENDED (1.177177ms)
+✔ continuous playback reaching the last frame finishes even without ENDED (2.129338ms)
+✔ a loop across the last sample finishes even if duration temporarily disappears (0.791454ms)
+✔ a final pause at the actual duration completes, but rounded display time alone does not (1.157322ms)
+✔ seeking to the last frame and looping cannot finish an unwatched section (0.646188ms)
+✔ a seek to the end or across a pause cannot finish the video (1.546522ms)
+✔ buffering, delayed metadata and rate changes preserve contiguous progress (2.312543ms)
+✔ saved progress survives replay and can be resumed (1.277842ms)
+✔ slow requests are serialized and the final save takes priority (1.766298ms)
+✔ failed start and end checkpoints can be retried without false confirmation (3.136513ms)
+✔ an old player cannot update the new group after unmounting (1.278945ms)
+✔ a stale group poll does not replace a confirmed completion (1.433903ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 103.708884
