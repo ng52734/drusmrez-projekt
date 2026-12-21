@@ -19,9 +19,9 @@ export default function Sidebar({
         <aside className="fc-sidebar">
             <div className="fc-brand">
                 <span className="fc-brand-mark">
-                    f
+                    F
                 </span>
-                <span>focus club</span>
+                <span>Focus club</span>
             </div>
 
             <span className="fc-nav-label">

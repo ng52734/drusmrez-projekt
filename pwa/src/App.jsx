@@ -13,11 +13,6 @@ import { useAuth } from './auth/AuthProvider.jsx';
 import NotificationCenter from './components/NotificationCenter.jsx';
 import './styles/focus-club.css';
 
-
-import {
-    dailyVideo as sampleDailyVideo
-} from './data/sampleData.js';
-
 import { supabase } from './lib/supabase.js';
 import { zagrebDate } from './lib/homeMetrics.js';
 import { useGroupVideos, useWeeklyStats } from './lib/useHomeMetrics.js';
@@ -58,7 +53,6 @@ export default function App() {
     });
 
     const [selectedGroup, setSelectedGroup] = useState(null);
-    const [showVideo, setShowVideo] = useState(false);
     const [homeVideoGroupId, setHomeVideoGroupId] = useState('');
     const [authError, setAuthError] = useState('');
     const [signingIn, setSigningIn] = useState(false);
@@ -691,13 +685,14 @@ export default function App() {
                 }
                 stats={stats}
                 video={overview.video}
+                videos={overview.videos || []}
                 videoState={groupsError ? 'error' : overview.state}
                 groups={overview.cards}
                 tasks={tasks}
                 onOpenGroup={openGroup}
                 onNavigate={goTo}
-                onWatch={() => {
-                    setHomeVideoGroupId(overview.video.groupId);
+                onWatch={(groupId) => {
+                    setHomeVideoGroupId(groupId);
                     setSelectedGroup(null);
                     setActivePage('video');
                     window.location.hash = 'video';
@@ -758,7 +753,12 @@ export default function App() {
             />
         );
     } else if (activePage === 'rewards') {
-        page = <RewardsPage points={daily === null ? null : daily?.points} />;
+        page = (<RewardsPage 
+                    userId={user.id}
+                    groups={groups}
+                    groupsLoading={groupsLoading} 
+                />
+            );
     } else {
         page = (
             <ProfilePage
@@ -849,49 +849,6 @@ export default function App() {
                     {page}
                 </div>
             </main>
-
-            {showVideo && (
-                <div
-                    className="fc-modal-backdrop"
-                    role="presentation"
-                    onClick={() => setShowVideo(false)}
-                >
-                    <section
-                        className="fc-modal"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="video-modal-title"
-                        onClick={event => event.stopPropagation()}
-                    >
-                        <button
-                            className="fc-modal-close"
-                            onClick={() => setShowVideo(false)}
-                            aria-label="Close"
-                        >
-                            ×
-                        </button>
-
-                        <span className="fc-overline">TODAY'S PICK</span>
-
-                        <h2 id="video-modal-title">
-                            {sampleDailyVideo.title}
-                        </h2>
-
-                        <p>{sampleDailyVideo.description}</p>
-
-                        <p className="fc-footnote">
-                            {sampleDailyVideo.creator} · {sampleDailyVideo.duration}
-                        </p>
-
-                        <button
-                            className="fc-button"
-                            onClick={() => setShowVideo(false)}
-                        >
-                            Close
-                        </button>
-                    </section>
-                </div>
-            )}
         </div>
     );
 }
