@@ -90,6 +90,7 @@ export function useGroupVideos(groups, userId, today) {
     const result = useVisibleQuery(userId ? load : null);
     return result ?? {
         cards: groups.map(group => ({ ...group, progressError: result === null })),
+        videos: [],
         video: null,
         state: result === null ? 'error' : 'loading',
     };

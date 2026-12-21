@@ -66,45 +66,88 @@ export function summarizeWeek(usage, progress, today) {
 }
 
 // Use the same assignment and member counts for the group cards and today's pick.
+
+
 export function summarizeGroups(groups, assignments, progress, userId) {
     const finished = new Map();
+
     for (const row of progress) {
         if (!row.completed) continue;
-        if (!finished.has(row.assignment_id)) finished.set(row.assignment_id, new Set());
+
+        if (!finished.has(row.assignment_id)) {
+            finished.set(row.assignment_id, new Set());
+        }
+
         finished.get(row.assignment_id).add(row.user_id);
     }
 
-    let video = null;
+    const videos = [];
+
     const cards = groups.map(group => {
         const assignment = assignments.find(item =>
             item.group_id === group.id && item.status !== 'cancelled'
         );
-        if (!assignment) return { ...group, today: null };
+
+        if (!assignment) {
+            return { ...group, today: null };
+        }
 
         const viewers = finished.get(assignment.id);
         const members = new Set(group.memberList.map(member => member.userId));
         const totalMembers = members.size;
         const watchedCount = [...members].filter(id => viewers?.has(id)).length;
-        const percent = totalMembers ? Math.round(100 * watchedCount / totalMembers) : 0;
+        const percent = totalMembers
+            ? Math.round(100 * watchedCount / totalMembers)
+            : 0;
 
-        if (!video && assignment.status === 'active' && !viewers?.has(userId)) {
-            video = {
+        // Only include active videos that this user hasn't completed.
+        if (assignment.status === 'active' && !viewers?.has(userId)) {
+            videos.push({
                 id: assignment.id,
                 groupId: group.id,
+                groupName: group.name,
                 title: assignment.title,
                 description: `Today's video from ${group.name}.`,
                 duration: assignment.duration_sec
-                    ? formatDuration(assignment.duration_sec) : 'Duration unavailable',
+                    ? formatDuration(assignment.duration_sec)
+                    : 'Duration unavailable',
                 category: group.name,
                 watchedCount,
                 totalMembers,
                 thumbnailUrl: assignment.thumbnail_url,
-            };
+            });
         }
-        return { ...group, today: { watchedCount, totalMembers, percent } };
+
+        return {
+            ...group,
+            today: { watchedCount, totalMembers, percent }
+        };
     });
 
-    const state = video ? 'ready' : !groups.length ? 'no-groups' :
-        cards.some(group => group.today) ? 'all-complete' : 'no-video';
-    return { cards, video, state };
+    const activeGroupIds = new Set(
+        assignments
+            .filter(item => item.status === 'active')
+            .map(item => item.group_id)
+    );
+
+    const allGroupsHaveActiveVideos = groups.every(
+        group => activeGroupIds.has(group.id)
+    );
+
+    const state = videos.length
+        ? 'ready'
+        : !groups.length
+            ? 'no-groups'
+            : allGroupsHaveActiveVideos
+                ? 'all-complete'
+                : 'no-video';
+
+    return {
+        cards,
+        videos,
+        video: videos[0] || null,
+        state
+    };
 }
+
+
